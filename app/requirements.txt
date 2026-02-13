@@ -1,0 +1,8 @@
+# Requirements for Streamlit Web App
+streamlit>=1.28.0
+plotly>=5.17.0
+pyvis>=0.3.2
+pandas>=2.0.0
+numpy>=1.24.0
+torch>=2.0.0
+pykeen>=1.10.0

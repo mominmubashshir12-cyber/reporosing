@@ -1,0 +1,83 @@
+{
+    "build": {
+        "beforeDevCommand": "",
+        "beforeBuildCommand": "",
+        "devPath": "http://localhost:8501",
+        "distDir": "../dist",
+        "withGlobalTauri": false
+    },
+    "package": {
+        "productName": "DrugRepur AI",
+        "version": "1.0.0"
+    },
+    "tauri": {
+        "allowlist": {
+            "all": false,
+            "shell": {
+                "all": false,
+                "open": true
+            }
+        },
+        "bundle": {
+            "active": true,
+            "category": "Science",
+            "copyright": "Copyright (c) 2024 DrugRepur AI Team",
+            "deb": {
+                "depends": []
+            },
+            "externalBin": [
+                "binaries/python/python.exe",
+                "binaries/streamlit-server.bat"
+            ],
+            "icon": [
+                "icons/32x32.png",
+                "icons/128x128.png",
+                "icons/128x128@2x.png",
+                "icons/icon.icns",
+                "icons/icon.ico"
+            ],
+            "identifier": "com.drugrepur.ai",
+            "longDescription": "DrugRepur AI is an AI-powered platform that uses Knowledge Graph Embeddings to discover new therapeutic applications for existing drugs, accelerating drug discovery and reducing development costs.",
+            "macOS": {
+                "entitlements": null,
+                "exceptionDomain": "",
+                "frameworks": [],
+                "providerShortName": null,
+                "signingIdentity": null
+            },
+            "resources": [
+                "app/**/*",
+                "model/**/*",
+                "data/**/*"
+            ],
+            "shortDescription": "AI-Powered Drug Repurposing",
+            "targets": "all",
+            "windows": {
+                "certificateThumbprint": null,
+                "digestAlgorithm": "sha256",
+                "timestampUrl": "",
+                "wix": {
+                    "language": "en-US"
+                }
+            }
+        },
+        "security": {
+            "csp": null
+        },
+        "updater": {
+            "active": false
+        },
+        "windows": [
+            {
+                "fullscreen": false,
+                "resizable": true,
+                "title": "DrugRepur AI",
+                "width": 1400,
+                "height": 900,
+                "minWidth": 1000,
+                "minHeight": 700,
+                "center": true
+            }
+        ]
+    }
+}

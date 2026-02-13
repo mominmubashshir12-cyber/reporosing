@@ -1,0 +1,127 @@
+<html>
+    <head>
+        <meta charset="utf-8">
+        
+            <script src="lib/bindings/utils.js"></script>
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/dist/dist/vis-network.min.css" integrity="sha512-WgxfT5LWjfszlPHXRmBWHkV2eceiWTOBvrKCNbdgDYTHrT2AeLCGbF4sZlZw3UMN3WtL0tGUoIAKsu8mllg/XA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/dist/vis-network.min.js" integrity="sha512-LnvoEWDFrqGHlHmDD2101OrLcbsfkrzoSpvtSQtxK3RMnRV0eOkhhBN2dXHKRrUU8p2DGRTk35n4O8nWSVe1mQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+            
+        
+<center>
+<h1></h1>
+</center>
+
+<!-- <link rel="stylesheet" href="../node_modules/vis/dist/vis.min.css" type="text/css" />
+<script type="text/javascript" src="../node_modules/vis/dist/vis.js"> </script>-->
+        <link
+          href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-beta3/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          integrity="sha384-eOJMYsd53ii+scO/bJGFsiCZc+5NDVN2yr8+0RDqr0Ql0h+rP48ckxlpbzKgwra6"
+          crossorigin="anonymous"
+        />
+        <script
+          src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-beta3/dist/js/bootstrap.bundle.min.js"
+          integrity="sha384-JEW9xMcG8R+pH31jmWH6WWP0WintQrMb4s7ZOdauHnUtxwoG2vI5DkLtS3qm9Ekf"
+          crossorigin="anonymous"
+        ></script>
+
+
+        <center>
+          <h1></h1>
+        </center>
+        <style type="text/css">
+
+             #mynetwork {
+                 width: 100%;
+                 height: 700px;
+                 background-color: #0e1117;
+                 border: 1px solid lightgray;
+                 position: relative;
+                 float: left;
+             }
+
+             
+
+             
+
+             
+        </style>
+    </head>
+
+
+    <body>
+        <div class="card" style="width: 100%">
+            
+            
+            <div id="mynetwork" class="card-body"></div>
+        </div>
+
+        
+        
+
+        <script type="text/javascript">
+
+              // initialize global variables.
+              var edges;
+              var nodes;
+              var allNodes;
+              var allEdges;
+              var nodeColors;
+              var originalNodes;
+              var network;
+              var container;
+              var options, data;
+              var filter = {
+                  item : '',
+                  property : '',
+                  value : []
+              };
+
+              
+
+              
+
+              // This method is responsible for drawing the graph, returns the drawn network
+              function drawGraph() {
+                  var container = document.getElementById('mynetwork');
+
+                  
+
+                  // parsing and collecting nodes and edges from the python
+                  nodes = new vis.DataSet([{"borderWidth": 3, "borderWidthSelected": 5, "color": "#e74c3c", "font": {"color": "white"}, "id": "drug_Metformin", "label": "Metformin", "shape": "dot", "size": 40, "title": "\u003cb\u003eDrug:\u003c/b\u003e Metformin\u003cbr\u003e\u003cb\u003eType:\u003c/b\u003e Pharmaceutical Compound"}, {"borderWidth": 2, "color": "#00d4aa", "font": {"color": "white"}, "id": "disease_Type 2 Diabetes", "label": "Type 2 Diabetes", "shape": "dot", "size": 43.5, "title": "\u003cb\u003eDisease:\u003c/b\u003e Type 2 Diabetes\u003cbr\u003e\u003cb\u003ePrediction Score:\u003c/b\u003e 95.00%\u003cbr\u003e\u003cb\u003eType:\u003c/b\u003e Disease/Condition"}, {"borderWidth": 2, "color": "#00d4aa", "font": {"color": "white"}, "id": "disease_Polycystic Ovary Syndrome", "label": "Polycystic Ovary Syndrome", "shape": "dot", "size": 39.599999999999994, "title": "\u003cb\u003eDisease:\u003c/b\u003e Polycystic Ovary Syndrome\u003cbr\u003e\u003cb\u003ePrediction Score:\u003c/b\u003e 82.00%\u003cbr\u003e\u003cb\u003eType:\u003c/b\u003e Disease/Condition"}, {"borderWidth": 2, "color": "#00d4aa", "font": {"color": "white"}, "id": "disease_Non-Alcoholic Fatty Liver Disease", "label": "Non-Alcoholic Fatty Liver Dise...", "shape": "dot", "size": 36.3, "title": "\u003cb\u003eDisease:\u003c/b\u003e Non-Alcoholic Fatty Liver Disease\u003cbr\u003e\u003cb\u003ePrediction Score:\u003c/b\u003e 71.00%\u003cbr\u003e\u003cb\u003eType:\u003c/b\u003e Disease/Condition"}, {"borderWidth": 2, "color": "#00d4aa", "font": {"color": "white"}, "id": "disease_Cardiovascular Disease", "label": "Cardiovascular Disease", "shape": "dot", "size": 34.2, "title": "\u003cb\u003eDisease:\u003c/b\u003e Cardiovascular Disease\u003cbr\u003e\u003cb\u003ePrediction Score:\u003c/b\u003e 64.00%\u003cbr\u003e\u003cb\u003eType:\u003c/b\u003e Disease/Condition"}, {"borderWidth": 2, "color": "#00d4aa", "font": {"color": "white"}, "id": "disease_Cancer (various types)", "label": "Cancer (various types)", "shape": "dot", "size": 32.4, "title": "\u003cb\u003eDisease:\u003c/b\u003e Cancer (various types)\u003cbr\u003e\u003cb\u003ePrediction Score:\u003c/b\u003e 58.00%\u003cbr\u003e\u003cb\u003eType:\u003c/b\u003e Disease/Condition"}, {"borderWidth": 2, "color": "#3498db", "font": {"color": "white"}, "id": "gene_AMPK", "label": "AMPK", "shape": "dot", "size": 15, "title": "\u003cb\u003eGene/Target:\u003c/b\u003e AMPK\u003cbr\u003e\u003cb\u003eType:\u003c/b\u003e Protein/Gene"}, {"borderWidth": 2, "color": "#3498db", "font": {"color": "white"}, "id": "gene_mTOR", "label": "mTOR", "shape": "dot", "size": 15, "title": "\u003cb\u003eGene/Target:\u003c/b\u003e mTOR\u003cbr\u003e\u003cb\u003eType:\u003c/b\u003e Protein/Gene"}, {"borderWidth": 2, "color": "#3498db", "font": {"color": "white"}, "id": "gene_GLUT4", "label": "GLUT4", "shape": "dot", "size": 15, "title": "\u003cb\u003eGene/Target:\u003c/b\u003e GLUT4\u003cbr\u003e\u003cb\u003eType:\u003c/b\u003e Protein/Gene"}, {"borderWidth": 2, "color": "#3498db", "font": {"color": "white"}, "id": "gene_IRS1", "label": "IRS1", "shape": "dot", "size": 15, "title": "\u003cb\u003eGene/Target:\u003c/b\u003e IRS1\u003cbr\u003e\u003cb\u003eType:\u003c/b\u003e Protein/Gene"}, {"borderWidth": 2, "color": "#3498db", "font": {"color": "white"}, "id": "gene_PDK1", "label": "PDK1", "shape": "dot", "size": 15, "title": "\u003cb\u003eGene/Target:\u003c/b\u003e PDK1\u003cbr\u003e\u003cb\u003eType:\u003c/b\u003e Protein/Gene"}]);
+                  edges = new vis.DataSet([{"arrows": "to", "color": {"color": "#ffffff55", "highlight": "#00d4aa"}, "from": "drug_Metformin", "label": "treats?", "smooth": {"type": "continuous"}, "title": "Predicted repurposing\u003cbr\u003eConfidence: 95.0%", "to": "disease_Type 2 Diabetes", "width": 7.699999999999999}, {"arrows": "to", "color": {"color": "#ffffff55", "highlight": "#00d4aa"}, "from": "drug_Metformin", "label": "treats?", "smooth": {"type": "continuous"}, "title": "Predicted repurposing\u003cbr\u003eConfidence: 82.0%", "to": "disease_Polycystic Ovary Syndrome", "width": 6.92}, {"arrows": "to", "color": {"color": "#ffffff55", "highlight": "#00d4aa"}, "from": "drug_Metformin", "label": "treats?", "smooth": {"type": "continuous"}, "title": "Predicted repurposing\u003cbr\u003eConfidence: 71.0%", "to": "disease_Non-Alcoholic Fatty Liver Disease", "width": 6.26}, {"arrows": "to", "color": {"color": "#ffffff55", "highlight": "#00d4aa"}, "from": "drug_Metformin", "label": "treats?", "smooth": {"type": "continuous"}, "title": "Predicted repurposing\u003cbr\u003eConfidence: 64.0%", "to": "disease_Cardiovascular Disease", "width": 5.84}, {"arrows": "to", "color": {"color": "#ffffff55", "highlight": "#00d4aa"}, "from": "drug_Metformin", "label": "treats?", "smooth": {"type": "continuous"}, "title": "Predicted repurposing\u003cbr\u003eConfidence: 58.0%", "to": "disease_Cancer (various types)", "width": 5.4799999999999995}, {"arrows": "to", "color": {"color": "#f39c12", "highlight": "#e67e22"}, "from": "drug_Metformin", "label": "targets", "smooth": {"type": "continuous"}, "title": "Metformin targets AMPK", "to": "gene_AMPK", "width": 2.5}, {"arrows": "to", "color": {"color": "#f39c12", "highlight": "#e67e22"}, "from": "drug_Metformin", "label": "targets", "smooth": {"type": "continuous"}, "title": "Metformin targets mTOR", "to": "gene_mTOR", "width": 2.5}, {"arrows": "to", "color": {"color": "#f39c12", "highlight": "#e67e22"}, "from": "drug_Metformin", "label": "targets", "smooth": {"type": "continuous"}, "title": "Metformin targets GLUT4", "to": "gene_GLUT4", "width": 2.5}, {"arrows": "to", "color": {"color": "#f39c12", "highlight": "#e67e22"}, "from": "drug_Metformin", "label": "targets", "smooth": {"type": "continuous"}, "title": "Metformin targets IRS1", "to": "gene_IRS1", "width": 2.5}, {"arrows": "to", "color": {"color": "#f39c12", "highlight": "#e67e22"}, "from": "drug_Metformin", "label": "targets", "smooth": {"type": "continuous"}, "title": "Metformin targets PDK1", "to": "gene_PDK1", "width": 2.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_AMPK", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "AMPK associated with Type 2 Diabetes", "to": "disease_Type 2 Diabetes", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_AMPK", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "AMPK associated with Polycystic Ovary Syndrome", "to": "disease_Polycystic Ovary Syndrome", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_AMPK", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "AMPK associated with Non-Alcoholic Fatty Liver Disease", "to": "disease_Non-Alcoholic Fatty Liver Disease", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_mTOR", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "mTOR associated with Type 2 Diabetes", "to": "disease_Type 2 Diabetes", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_mTOR", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "mTOR associated with Polycystic Ovary Syndrome", "to": "disease_Polycystic Ovary Syndrome", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_mTOR", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "mTOR associated with Non-Alcoholic Fatty Liver Disease", "to": "disease_Non-Alcoholic Fatty Liver Disease", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_GLUT4", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "GLUT4 associated with Type 2 Diabetes", "to": "disease_Type 2 Diabetes", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_GLUT4", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "GLUT4 associated with Polycystic Ovary Syndrome", "to": "disease_Polycystic Ovary Syndrome", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_GLUT4", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "GLUT4 associated with Non-Alcoholic Fatty Liver Disease", "to": "disease_Non-Alcoholic Fatty Liver Disease", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_IRS1", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "IRS1 associated with Type 2 Diabetes", "to": "disease_Type 2 Diabetes", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_IRS1", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "IRS1 associated with Polycystic Ovary Syndrome", "to": "disease_Polycystic Ovary Syndrome", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_IRS1", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "IRS1 associated with Non-Alcoholic Fatty Liver Disease", "to": "disease_Non-Alcoholic Fatty Liver Disease", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_PDK1", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "PDK1 associated with Type 2 Diabetes", "to": "disease_Type 2 Diabetes", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_PDK1", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "PDK1 associated with Polycystic Ovary Syndrome", "to": "disease_Polycystic Ovary Syndrome", "width": 1.5}, {"arrows": "to", "color": {"color": "#9b59b655", "highlight": "#9b59b6"}, "dashes": true, "from": "gene_PDK1", "label": "associated_with", "smooth": {"type": "continuous"}, "title": "PDK1 associated with Non-Alcoholic Fatty Liver Disease", "to": "disease_Non-Alcoholic Fatty Liver Disease", "width": 1.5}]);
+
+                  nodeColors = {};
+                  allNodes = nodes.get({ returnType: "Object" });
+                  for (nodeId in allNodes) {
+                    nodeColors[nodeId] = allNodes[nodeId].color;
+                  }
+                  allEdges = edges.get({ returnType: "Object" });
+                  // adding nodes and edges to the graph
+                  data = {nodes: nodes, edges: edges};
+
+                  var options = {"physics": {"enabled": true, "stabilization": {"enabled": true, "iterations": 200}, "barnesHut": {"gravitationalConstant": -15000, "centralGravity": 0.4, "springLength": 150, "springConstant": 0.05, "damping": 0.3, "avoidOverlap": 0.2}}, "interaction": {"hover": true, "tooltipDelay": 100, "navigationButtons": true, "keyboard": {"enabled": true}}, "edges": {"smooth": {"type": "continuous", "roundness": 0.5}, "font": {"size": 12, "color": "white", "strokeWidth": 3, "strokeColor": "#0e1117"}}, "nodes": {"font": {"size": 14, "face": "Inter,Arial", "color": "white", "strokeWidth": 4, "strokeColor": "#0e1117"}, "borderWidth": 2, "borderWidthSelected": 4}};
+
+                  
+
+
+                  
+
+                  network = new vis.Network(container, data, options);
+
+                  
+
+                  
+
+                  
+
+
+                  
+
+                  return network;
+
+              }
+              drawGraph();
+        </script>
+    </body>
+</html>

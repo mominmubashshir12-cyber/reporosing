@@ -1,0 +1,22 @@
+{
+    "name": "drugrepur-ai",
+    "version": "1.0.0",
+    "description": "AI-Powered Drug Repurposing via Knowledge Graph Embeddings",
+    "main": "index.js",
+    "scripts": {
+        "tauri": "tauri",
+        "dev": "tauri dev",
+        "build": "tauri build"
+    },
+    "keywords": [
+        "drug-repurposing",
+        "ai",
+        "knowledge-graph",
+        "machine-learning"
+    ],
+    "author": "DrugRepur AI Team",
+    "license": "MIT",
+    "devDependencies": {
+        "@tauri-apps/cli": "^1.5.9"
+    }
+}
