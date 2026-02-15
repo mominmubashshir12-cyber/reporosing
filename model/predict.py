@@ -3,6 +3,13 @@ Advanced Drug Repurposing Prediction Module
 Provides comprehensive prediction capabilities using trained RotatE KGE model
 """
 
+# 🚨 CRITICAL: Fix PyTorch Windows threading issues
+# MUST be set BEFORE importing torch
+import os
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+os.environ["OMP_NUM_THREADS"] = "1"
+os.environ["MKL_NUM_THREADS"] = "1"
+
 import torch
 import pandas as pd
 import numpy as np
@@ -12,6 +19,7 @@ from pathlib import Path
 from typing import List, Tuple, Optional, Dict
 from difflib import get_close_matches
 import warnings
+from io import BytesIO
 
 warnings.filterwarnings("ignore")
 
@@ -32,6 +40,9 @@ def _get_base_dir() -> Path:
     return Path(__file__).parent.parent
 
 
+import streamlit as st
+
+@st.cache_resource
 def load_model() -> Tuple[object, Dict[str, int], Dict[str, int]]:
     """
     Load the trained model and mappings. Results are cached.
@@ -49,7 +60,7 @@ def load_model() -> Tuple[object, Dict[str, int], Dict[str, int]]:
     if _MODEL is not None:
         return _MODEL, _ENTITY_TO_ID, _RELATION_TO_ID
     
-    print("📦 Loading model and mappings...")
+    print("Loading model and mappings...")
     
     base_dir = _get_base_dir()
     model_dir = base_dir / 'model'
@@ -84,7 +95,7 @@ def load_model() -> Tuple[object, Dict[str, int], Dict[str, int]]:
     except Exception as e:
         raise Exception(f"Failed to load model: {e}")
     
-    print(f"✅ Loaded model with {len(_ENTITY_TO_ID)} entities, {len(_RELATION_TO_ID)} relations")
+    print(f"Loaded model with {len(_ENTITY_TO_ID)} entities, {len(_RELATION_TO_ID)} relations")
     
     return _MODEL, _ENTITY_TO_ID, _RELATION_TO_ID
 
@@ -157,7 +168,9 @@ def get_repurposing_candidates(
                 matched = _fuzzy_match_entity(drug_name, entity_to_id)
                 if matched:
                     drug_name = matched
-                    print(f"ℹ️  Using fuzzy match: '{original_drug_name}' → '{drug_name}'")
+                if matched:
+                    drug_name = matched
+                    print(f"Using fuzzy match: '{original_drug_name}' -> '{drug_name}'")
                 else:
                     return None, f"Drug '{original_drug_name}' not found in knowledge graph. No close matches."
             else:
@@ -304,7 +317,9 @@ def get_disease_drugs(
                 matched = _fuzzy_match_entity(disease_name, entity_to_id)
                 if matched:
                     disease_name = matched
-                    print(f"ℹ️  Using fuzzy match: '{original_disease_name}' → '{disease_name}'")
+                if matched:
+                    disease_name = matched
+                    print(f"Using fuzzy match: '{original_disease_name}' -> '{disease_name}'")
                 else:
                     return None, f"Disease '{original_disease_name}' not found. No close matches."
             else:
@@ -393,14 +408,282 @@ def validate_with_repodb(drug_name: str, disease_name: str) -> Tuple[bool, str]:
         if len(match) > 0:
             status = match.iloc[0]['label']
             if status == 1:
-                return True, f"✅ Known association: {drug_name} is approved for {disease_name}"
+                return True, f"Known association: {drug_name} is approved for {disease_name}"
             else:
-                return True, f"⚠️  Failed/withdrawn: {drug_name} failed for {disease_name}"
+                return True, f"Failed/Withdrawn: {drug_name} failed for {disease_name}"
         else:
-            return False, f"ℹ️  Novel prediction: {drug_name} → {disease_name} not in RepoDB"
-            
+            return False, f"No known association found between '{drug_name}' and '{disease_name}'"
+        
     except Exception as e:
-        return False, f"Validation error: {str(e)}"
+        return False, f"Error validating: {str(e)}"
+
+
+# ========== BATCH PROCESSING FUNCTIONS ==========
+
+def batch_predict(
+    drug_list: List[str],
+    top_k: int = 10,
+    progress_callback: Optional[callable] = None
+) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """
+    Perform batch predictions for multiple drugs.
+    
+    Args:
+        drug_list: List of drug names to predict for
+        top_k: Number of disease candidates per drug
+        progress_callback: Optional callback function(current, total) for progress updates
+    
+    Returns:
+        Tuple of (all_results_df, error_message)
+        - all_results_df: Combined DataFrame with 'drug' column added
+        - error_message: Error string if failed, None if successful
+    """
+    try:
+        all_results = []
+        total_drugs = len(drug_list)
+        
+        for idx, drug in enumerate(drug_list):
+            # Get predictions for this drug
+            candidates, error = get_repurposing_candidates(drug, top_k)
+            
+            if not error and candidates is not None:
+                # Add drug column
+                candidates['drug'] = drug
+                all_results.append(candidates)
+            
+            # Call progress callback if provided
+            if progress_callback:
+                progress_callback(idx + 1, total_drugs)
+        
+        if not all_results:
+            return None, "No valid predictions generated for any drugs"
+        
+        # Combine all results
+        combined_df = pd.concat(all_results, ignore_index=True)
+        
+        # Reorder columns to put drug first
+        cols = ['drug'] + [col for col in combined_df.columns if col != 'drug']
+        combined_df = combined_df[cols]
+        
+        return combined_df, None
+        
+    except Exception as e:
+        return None, f"Batch prediction error: {str(e)}"
+
+
+def compare_drugs(
+    drugs: List[str],
+    top_k: int = 10
+) -> Tuple[Optional[Dict], Optional[str]]:
+    """
+    Compare predictions for multiple drugs to find common and unique diseases.
+    
+    Args:
+        drugs: List of drug names to compare (2-5 recommended)
+        top_k: Number of disease candidates per drug
+    
+    Returns:
+        Tuple of (comparison_dict, error_message)
+        comparison_dict contains:
+        - 'results': Dict[drug_name -> DataFrame]
+        - 'common_diseases': Set of diseases predicted for all drugs
+        - 'unique_diseases': Dict[drug_name -> Set of unique diseases]
+        - 'overlap_matrix': DataFrame showing disease overlap counts
+    """
+    try:
+        if len(drugs) < 2:
+            return None, "Need at least 2 drugs to compare"
+        
+        if len(drugs) > 5:
+            return None, "Maximum 5 drugs can be compared at once"
+        
+        results = {}
+        disease_sets = {}
+        
+        # Get predictions for each drug
+        for drug in drugs:
+            candidates, error = get_repurposing_candidates(drug, top_k)
+            if error:
+                return None, f"Error with drug '{drug}': {error}"
+            
+            results[drug] = candidates
+            disease_sets[drug] = set(candidates['disease'].tolist())
+        
+        # Find common diseases (in all drugs)
+        common_diseases = set.intersection(*disease_sets.values())
+        
+        # Find unique diseases for each drug
+        unique_diseases = {}
+        for drug, diseases in disease_sets.items():
+            other_diseases = set()
+            for other_drug, other_set in disease_sets.items():
+                if other_drug != drug:
+                    other_diseases.update(other_set)
+            unique_diseases[drug] = diseases - other_diseases
+        
+        # Create overlap matrix
+        overlap_matrix = pd.DataFrame(
+            index=drugs,
+            columns=drugs,
+            dtype=int
+        )
+        for drug1 in drugs:
+            for drug2 in drugs:
+                overlap = len(disease_sets[drug1] & disease_sets[drug2])
+                overlap_matrix.loc[drug1, drug2] = overlap
+        
+        comparison = {
+            'results': results,
+            'common_diseases': common_diseases,
+            'unique_diseases': unique_diseases,
+            'overlap_matrix': overlap_matrix,
+            'disease_sets': disease_sets
+        }
+        
+        return comparison, None
+        
+    except Exception as e:
+        return None, f"Comparison error: {str(e)}"
+
+
+def explain_prediction(
+    drug: str,
+    disease: str,
+    score: float
+) -> Tuple[Optional[Dict], Optional[str]]:
+    """
+    Explain why a drug-disease prediction has its confidence score.
+    
+    Args:
+        drug: Drug name
+        disease: Disease name
+        score: The prediction score to explain
+    
+    Returns:
+        Tuple of (explanation_dict, error_message)
+        explanation_dict contains:
+        - 'score_interpretation': What the score means
+        - 'confidence_level': High/Medium/Low
+        - 'similar_approved': List of similar approved drug-disease pairs
+        - 'evidence_strength': Description of evidence
+    """
+    try:
+        # Load model and validate
+        model, entity_to_id, relation_to_id = load_model()
+        repodb = _load_repodb()
+        
+        # Use fuzzy matching to find correct entity names
+        matched_drug = _fuzzy_match_entity(drug, entity_to_id)
+        matched_disease = _fuzzy_match_entity(disease, entity_to_id)
+        
+        # Check if entities exist
+        if not matched_drug:
+            return None, f"Drug '{drug}' not found in knowledge base"
+        if not matched_disease:
+            return None, f"Disease '{disease}' not found in knowledge base"
+        
+        # Use matched names for the rest of the function
+        drug = matched_drug
+        disease = matched_disease
+        
+        # Determine confidence level
+        if score > 0.7:
+            confidence_level = "High"
+            interpretation = "Strong evidence for repurposing potential"
+            color = "success"
+        elif score > 0.4:
+            confidence_level = "Medium"
+            interpretation = "Moderate evidence, warrants further investigation"
+            color = "warning"
+        else:
+            confidence_level = "Low"
+            interpretation = "Weak evidence, exploratory stage only"
+            color = "error"
+        
+        # Find similar approved drugs for this disease
+        similar_approved = []
+        disease_matches = repodb[
+            (repodb['ind_name'] == disease) & 
+            (repodb['label'] == 1)
+        ]
+        
+        if len(disease_matches) > 0:
+            similar_approved = disease_matches['drug_name'].head(3).tolist()
+        
+        # Calculate evidence factors
+        evidence_factors = []
+        
+        # Factor 1: Known association check
+        is_known = validate_with_repodb(drug, disease)[0]
+        if is_known:
+            evidence_factors.append("Known Approved Use (RepoDB)")
+        else:
+            evidence_factors.append("Novel Prediction (Not in RepoDB)")
+        
+        # Factor 2: Score strength
+        if score > 0.8:
+            evidence_factors.append("Very High Embedding Similarity")
+        elif score > 0.6:
+            evidence_factors.append("High Embedding Similarity")
+        elif score > 0.4:
+            evidence_factors.append("Moderate Embedding Similarity")
+        else:
+            evidence_factors.append("Low Embedding Similarity")
+        
+        # Factor 3: Similar drugs
+        if similar_approved:
+            evidence_factors.append(f"{len(similar_approved)} Similar Approved Drugs Found")
+        else:
+            evidence_factors.append("No Similar Approved Drugs in Database")
+        
+        explanation = {
+            'score': score,
+            'confidence_level': confidence_level,
+            'score_interpretation': interpretation,
+            'color': color,
+            'similar_approved_drugs': similar_approved,
+            'evidence_factors': evidence_factors,
+            'recommendation': _get_recommendation(score, is_known)
+        }
+        
+        return explanation, None
+        
+    except Exception as e:
+        return None, f"Error generating explanation: {str(e)}"
+
+
+def _get_recommendation(score: float, is_known: bool) -> str:
+    """Get recommendation based on score and known status."""
+    if is_known:
+        return "This is a known approved use. Literature review recommended for latest findings."
+    elif score > 0.7:
+        return "Strong candidate for experimental validation and clinical trial design."
+    elif score > 0.4:
+        return "Moderate candidate. Consider mechanism-of-action analysis before trials."
+    else:
+        return "Weak signal. Additional computational validation recommended first."
+
+
+def export_to_csv(df: pd.DataFrame) -> bytes:
+    """Export DataFrame to CSV bytes for download."""
+    return df.to_csv(index=False).encode('utf-8')
+
+
+def export_to_excel(df: pd.DataFrame, sheet_name: str = "Predictions") -> bytes:
+    """
+    Export DataFrame to Excel bytes for download.
+    
+    Args:
+        df: DataFrame to export
+        sheet_name: Name of the Excel sheet
+    
+    Returns:
+        Excel file as bytes
+    """
+    output = BytesIO()
+    with pd.ExcelWriter(output, engine='openpyxl') as writer:
+        df.to_excel(writer, sheet_name=sheet_name, index=False)
+    return output.getvalue()
 
 
 # ========== UTILITY FUNCTIONS ==========
@@ -421,6 +704,134 @@ def get_disease_list() -> List[str]:
     """Get list of all diseases in RepoDB."""
     repodb = _load_repodb()
     return sorted(repodb['ind_name'].unique().tolist())
+
+
+# ========== BATCH PROCESSING FUNCTIONS ==========
+
+def batch_predict(
+    drug_list: List[str],
+    top_k: int = 10,
+    progress_callback: Optional[callable] = None
+) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
+    """
+    Perform batch predictions for multiple drugs.
+    
+    Args:
+        drug_list: List of drug names to predict for
+        top_k: Number of disease candidates per drug
+        progress_callback: Optional callback function(current, total) for progress updates
+    
+    Returns:
+        Tuple of (all_results_df, error_message)
+        - all_results_df: Combined DataFrame with 'drug' column added
+        - error_message: Error string if failed, None if successful
+    """
+    try:
+        all_results = []
+        total_drugs = len(drug_list)
+        
+        for idx, drug in enumerate(drug_list):
+            # Get predictions for this drug
+            candidates, error = get_repurposing_candidates(drug, top_k)
+            
+            if not error and candidates is not None:
+                # Add drug column
+                candidates['drug'] = drug
+                all_results.append(candidates)
+            
+            # Call progress callback if provided
+            if progress_callback:
+                progress_callback(idx + 1, total_drugs)
+        
+        if not all_results:
+            return None, "No valid predictions generated for any drugs"
+        
+        # Combine all results
+        combined_df = pd.concat(all_results, ignore_index=True)
+        
+        # Reorder columns to put drug first
+        cols = ['drug'] + [col for col in combined_df.columns if col != 'drug']
+        combined_df = combined_df[cols]
+        
+        return combined_df, None
+        
+    except Exception as e:
+        return None, f"Batch prediction error: {str(e)}"
+
+
+def compare_drugs(
+    drugs: List[str],
+    top_k: int = 10
+) -> Tuple[Optional[Dict], Optional[str]]:
+    """
+    Compare predictions for multiple drugs to find common and unique diseases.
+    
+    Args:
+        drugs: List of drug names to compare (2-5 recommended)
+        top_k: Number of disease candidates per drug
+    
+    Returns:
+        Tuple of (comparison_dict, error_message)
+        comparison_dict contains:
+        - 'results': Dict[drug_name -> DataFrame]
+        - 'common_diseases': Set of diseases predicted for all drugs
+        - 'unique_diseases': Dict[drug_name -> Set of unique diseases]
+        - 'overlap_matrix': DataFrame showing disease overlap counts
+    """
+    try:
+        if len(drugs) < 2:
+            return None, "Need at least 2 drugs to compare"
+        
+        if len(drugs) > 5:
+            return None, "Maximum 5 drugs can be compared at once"
+        
+        results = {}
+        disease_sets = {}
+        
+        # Get predictions for each drug
+        for drug in drugs:
+            candidates, error = get_repurposing_candidates(drug, top_k)
+            if error:
+                return None, f"Error with drug '{drug}': {error}"
+            
+            results[drug] = candidates
+            disease_sets[drug] = set(candidates['disease'].tolist())
+        
+        # Find common diseases (in all drugs)
+        common_diseases = set.intersection(*disease_sets.values())
+        
+        # Find unique diseases for each drug
+        unique_diseases = {}
+        for drug, diseases in disease_sets.items():
+            other_diseases = set()
+            for other_drug, other_set in disease_sets.items():
+                if other_drug != drug:
+                    other_diseases.update(other_set)
+            unique_diseases[drug] = diseases - other_diseases
+        
+        # Create overlap matrix
+        overlap_matrix = pd.DataFrame(
+            index=drugs,
+            columns=drugs,
+            dtype=int
+        )
+        for drug1 in drugs:
+            for drug2 in drugs:
+                overlap = len(disease_sets[drug1] & disease_sets[drug2])
+                overlap_matrix.loc[drug1, drug2] = overlap
+        
+        comparison = {
+            'results': results,
+            'common_diseases': common_diseases,
+            'unique_diseases': unique_diseases,
+            'overlap_matrix': overlap_matrix,
+            'disease_sets': disease_sets
+        }
+        
+        return comparison, None
+        
+    except Exception as e:
+        return None, f"Comparison error: {str(e)}"
 
 
 # ========== EXAMPLE USAGE ==========

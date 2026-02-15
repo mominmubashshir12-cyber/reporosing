@@ -1,0 +1,10 @@
+Line 106: username = st.text_input("Username")
+Line 107: password = st.text_input("Password", type="password")
+Line 122: new_user = st.text_input("New Username")
+Line 123: new_pass = st.text_input("New Password", type="password")
+Line 124: confirm_pass = st.text_input("Confirm Password", type="password")
+Line 157: drug_input = st.text_input(
+Line 526: new_note = st.text_input("Add Note", key=f"note_{rank}_{disease_name}")
+Line 793: sim_drug_input = st.text_input("Reference Drug", value=drug_input, key="sim_search_input")
+Line 1094: lit_query = st.text_input("Search Query", value=f"{drug_input} AND treatment", key="lit_search_query")
+Line 1711: search_query = st.text_input("Enter search query (Drug / Disease / Target)", value=drug_input)

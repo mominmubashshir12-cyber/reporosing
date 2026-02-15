@@ -1,0 +1,13 @@
+Inspecting DDGS object...
+Methods in DDGS:
+['client', 'headers', 'images', 'news', 'parser', 'proxy', 'sleep_timestamp', 'text', 'timeout', 'videos']
+
+Signature of text method:
+(keywords: 'str', region: 'str | None' = None, safesearch: 'str' = 'moderate', timelimit: 'str | None' = None, backend: 'str' = 'auto', max_results: 'int | None' = None) -> 'list[dict[str, str]]'
+
+Attempting search with 'max_results=5':
+Result count: 5
+
+Attempting search with 'max_results' skipped:
+Result count with default: 5
+{'title': 'Metformin: Uses, Dosage, Side Effects, Warnings - Drugs.com', 'href': 'https://www.drugs.com/metformin.html', 'body': 'Aug 22, 2023 · Metformin is an oral diabetes medicine used together with diet and exercise to improve blood sugar control …'}

@@ -1,0 +1,139 @@
+/* Deep Science Theme - Global Variables */
+:root {
+    --primary-color: #00F2C2;
+    --secondary-color: #7B61FF;
+    --bg-dark: #0F1116;
+    --bg-card: rgba(30, 30, 46, 0.7);
+    --text-primary: #FFFFFF;
+    --text-secondary: #A0A0B0;
+    --glass-border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Import Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+
+/* Global Reset & Typography */
+html,
+body,
+[class*="css"] {
+    font-family: 'Inter', sans-serif;
+    color: var(--text-primary);
+    background-color: var(--bg-dark);
+}
+
+/* Headers */
+h1,
+h2,
+h3 {
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+h1 {
+    background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 20px rgba(0, 242, 194, 0.3);
+}
+
+/* Sidebar Styling */
+[data-testid="stSidebar"] {
+    background-color: #0A0C10;
+    border-right: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* Glassmorphism Cards */
+.stCard,
+div[data-testid="stExpander"] {
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    border-radius: 12px;
+    border: var(--glass-border);
+    padding: 1rem;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+div[data-testid="stExpander"]:hover {
+    box-shadow: 0 8px 15px rgba(0, 242, 194, 0.1);
+    border-color: rgba(0, 242, 194, 0.3);
+}
+
+/* Metrics Cards (Custom Class) */
+.metric-container {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%);
+    border-radius: 10px;
+    padding: 15px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    text-align: center;
+}
+
+.metric-value {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--primary-color);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.metric-label {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+/* Buttons */
+.stButton>button {
+    background: linear-gradient(135deg, var(--primary-color) 0%, #00B894 100%);
+    color: #000;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.stButton>button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 20px rgba(0, 242, 194, 0.2);
+}
+
+/* Tabs */
+.stTabs [data-baseweb="tab-list"] {
+    gap: 10px;
+    background-color: transparent;
+}
+
+.stTabs [data-baseweb="tab"] {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-radius: 50px;
+    border: none;
+    padding: 8px 20px;
+    color: var(--text-secondary);
+    transition: all 0.2s;
+}
+
+.stTabs [aria-selected="true"] {
+    background-color: var(--primary-color);
+    color: #000;
+    font-weight: 600;
+}
+
+/* DataFrames */
+[data-testid="stDataFrame"] {
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+/* Custom Progress Bar */
+.stProgress>div>div>div>div {
+    background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+}
+
+/* Tooltips & Helpers */
+.tooltip-icon {
+    color: var(--text-secondary);
+    font-size: 0.9em;
+    cursor: help;
+}

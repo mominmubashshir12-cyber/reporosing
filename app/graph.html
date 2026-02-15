@@ -2,10 +2,204 @@
     <head>
         <meta charset="utf-8">
         
-            <script src="lib/bindings/utils.js"></script>
+            <script>function neighbourhoodHighlight(params) {
+  // console.log("in nieghbourhoodhighlight");
+  allNodes = nodes.get({ returnType: "Object" });
+  // originalNodes = JSON.parse(JSON.stringify(allNodes));
+  // if something is selected:
+  if (params.nodes.length > 0) {
+    highlightActive = true;
+    var i, j;
+    var selectedNode = params.nodes[0];
+    var degrees = 2;
+
+    // mark all nodes as hard to read.
+    for (let nodeId in allNodes) {
+      // nodeColors[nodeId] = allNodes[nodeId].color;
+      allNodes[nodeId].color = "rgba(200,200,200,0.5)";
+      if (allNodes[nodeId].hiddenLabel === undefined) {
+        allNodes[nodeId].hiddenLabel = allNodes[nodeId].label;
+        allNodes[nodeId].label = undefined;
+      }
+    }
+    var connectedNodes = network.getConnectedNodes(selectedNode);
+    var allConnectedNodes = [];
+
+    // get the second degree nodes
+    for (i = 1; i < degrees; i++) {
+      for (j = 0; j < connectedNodes.length; j++) {
+        allConnectedNodes = allConnectedNodes.concat(
+          network.getConnectedNodes(connectedNodes[j])
+        );
+      }
+    }
+
+    // all second degree nodes get a different color and their label back
+    for (i = 0; i < allConnectedNodes.length; i++) {
+      // allNodes[allConnectedNodes[i]].color = "pink";
+      allNodes[allConnectedNodes[i]].color = "rgba(150,150,150,0.75)";
+      if (allNodes[allConnectedNodes[i]].hiddenLabel !== undefined) {
+        allNodes[allConnectedNodes[i]].label =
+          allNodes[allConnectedNodes[i]].hiddenLabel;
+        allNodes[allConnectedNodes[i]].hiddenLabel = undefined;
+      }
+    }
+
+    // all first degree nodes get their own color and their label back
+    for (i = 0; i < connectedNodes.length; i++) {
+      // allNodes[connectedNodes[i]].color = undefined;
+      allNodes[connectedNodes[i]].color = nodeColors[connectedNodes[i]];
+      if (allNodes[connectedNodes[i]].hiddenLabel !== undefined) {
+        allNodes[connectedNodes[i]].label =
+          allNodes[connectedNodes[i]].hiddenLabel;
+        allNodes[connectedNodes[i]].hiddenLabel = undefined;
+      }
+    }
+
+    // the main node gets its own color and its label back.
+    // allNodes[selectedNode].color = undefined;
+    allNodes[selectedNode].color = nodeColors[selectedNode];
+    if (allNodes[selectedNode].hiddenLabel !== undefined) {
+      allNodes[selectedNode].label = allNodes[selectedNode].hiddenLabel;
+      allNodes[selectedNode].hiddenLabel = undefined;
+    }
+  } else if (highlightActive === true) {
+    // console.log("highlightActive was true");
+    // reset all nodes
+    for (let nodeId in allNodes) {
+      // allNodes[nodeId].color = "purple";
+      allNodes[nodeId].color = nodeColors[nodeId];
+      // delete allNodes[nodeId].color;
+      if (allNodes[nodeId].hiddenLabel !== undefined) {
+        allNodes[nodeId].label = allNodes[nodeId].hiddenLabel;
+        allNodes[nodeId].hiddenLabel = undefined;
+      }
+    }
+    highlightActive = false;
+  }
+
+  // transform the object into an array
+  var updateArray = [];
+  if (params.nodes.length > 0) {
+    for (let nodeId in allNodes) {
+      if (allNodes.hasOwnProperty(nodeId)) {
+        // console.log(allNodes[nodeId]);
+        updateArray.push(allNodes[nodeId]);
+      }
+    }
+    nodes.update(updateArray);
+  } else {
+    // console.log("Nothing was selected");
+    for (let nodeId in allNodes) {
+      if (allNodes.hasOwnProperty(nodeId)) {
+        // console.log(allNodes[nodeId]);
+        // allNodes[nodeId].color = {};
+        updateArray.push(allNodes[nodeId]);
+      }
+    }
+    nodes.update(updateArray);
+  }
+}
+
+function filterHighlight(params) {
+  allNodes = nodes.get({ returnType: "Object" });
+  // if something is selected:
+  if (params.nodes.length > 0) {
+    filterActive = true;
+    let selectedNodes = params.nodes;
+
+    // hiding all nodes and saving the label
+    for (let nodeId in allNodes) {
+      allNodes[nodeId].hidden = true;
+      if (allNodes[nodeId].savedLabel === undefined) {
+        allNodes[nodeId].savedLabel = allNodes[nodeId].label;
+        allNodes[nodeId].label = undefined;
+      }
+    }
+
+    for (let i=0; i < selectedNodes.length; i++) {
+      allNodes[selectedNodes[i]].hidden = false;
+      if (allNodes[selectedNodes[i]].savedLabel !== undefined) {
+        allNodes[selectedNodes[i]].label = allNodes[selectedNodes[i]].savedLabel;
+        allNodes[selectedNodes[i]].savedLabel = undefined;
+      }
+    }
+
+  } else if (filterActive === true) {
+    // reset all nodes
+    for (let nodeId in allNodes) {
+      allNodes[nodeId].hidden = false;
+      if (allNodes[nodeId].savedLabel !== undefined) {
+        allNodes[nodeId].label = allNodes[nodeId].savedLabel;
+        allNodes[nodeId].savedLabel = undefined;
+      }
+    }
+    filterActive = false;
+  }
+
+  // transform the object into an array
+  var updateArray = [];
+  if (params.nodes.length > 0) {
+    for (let nodeId in allNodes) {
+      if (allNodes.hasOwnProperty(nodeId)) {
+        updateArray.push(allNodes[nodeId]);
+      }
+    }
+    nodes.update(updateArray);
+  } else {
+    for (let nodeId in allNodes) {
+      if (allNodes.hasOwnProperty(nodeId)) {
+        updateArray.push(allNodes[nodeId]);
+      }
+    }
+    nodes.update(updateArray);
+  }
+}
+
+function selectNode(nodes) {
+  network.selectNodes(nodes);
+  neighbourhoodHighlight({ nodes: nodes });
+  return nodes;
+}
+
+function selectNodes(nodes) {
+  network.selectNodes(nodes);
+  filterHighlight({nodes: nodes});
+  return nodes;
+}
+
+function highlightFilter(filter) {
+  let selectedNodes = []
+  let selectedProp = filter['property']
+  if (filter['item'] === 'node') {
+    let allNodes = nodes.get({ returnType: "Object" });
+    for (let nodeId in allNodes) {
+      if (allNodes[nodeId][selectedProp] && filter['value'].includes((allNodes[nodeId][selectedProp]).toString())) {
+        selectedNodes.push(nodeId)
+      }
+    }
+  }
+  else if (filter['item'] === 'edge'){
+    let allEdges = edges.get({returnType: 'object'});
+    // check if the selected property exists for selected edge and select the nodes connected to the edge
+    for (let edge in allEdges) {
+      if (allEdges[edge][selectedProp] && filter['value'].includes((allEdges[edge][selectedProp]).toString())) {
+        selectedNodes.push(allEdges[edge]['from'])
+        selectedNodes.push(allEdges[edge]['to'])
+      }
+    }
+  }
+  selectNodes(selectedNodes)
+}</script>
             <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/dist/dist/vis-network.min.css" integrity="sha512-WgxfT5LWjfszlPHXRmBWHkV2eceiWTOBvrKCNbdgDYTHrT2AeLCGbF4sZlZw3UMN3WtL0tGUoIAKsu8mllg/XA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
             <script src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/dist/vis-network.min.js" integrity="sha512-LnvoEWDFrqGHlHmDD2101OrLcbsfkrzoSpvtSQtxK3RMnRV0eOkhhBN2dXHKRrUU8p2DGRTk35n4O8nWSVe1mQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
             
+            
+            
+            
+            
+            
+
         
 <center>
 <h1></h1>
@@ -88,8 +282,8 @@
                   
 
                   // parsing and collecting nodes and edges from the python
-                  nodes = new vis.DataSet([{"color": "#e74c3c", "font": {"color": "white"}, "id": "Metformin", "label": "Metformin", "shape": "dot", "size": 50, "title": "Drug: Metformin"}, {"color": "#00d4aa", "font": {"color": "white"}, "id": "Diabetes Mellitus, Non-Insulin-Dependent", "label": "Diabetes Mellitus, Non-In", "shape": "dot", "size": 50.0, "title": "Diabetes Mellitus, Non-Insulin-Dependent\nConfidence: 100.0%"}, {"color": "#3498db", "font": {"color": "white"}, "id": "Klinefelter Syndrome", "label": "Klinefelter Syndrome", "shape": "dot", "size": 20.17234906554222, "title": "Klinefelter Syndrome\nConfidence: 14.8%"}, {"color": "#9b59b6", "font": {"color": "white"}, "id": "Ocular Hypertension", "label": "Ocular Hypertension", "shape": "dot", "size": 19.71325248479843, "title": "Ocular Hypertension\nConfidence: 13.5%"}, {"color": "#f39c12", "font": {"color": "white"}, "id": "Non-Small Cell Lung Carcinoma", "label": "Non-Small Cell Lung Carci", "shape": "dot", "size": 18.640170879662037, "title": "Non-Small Cell Lung Carcinoma\nConfidence: 10.4%"}, {"color": "#1abc9c", "font": {"color": "white"}, "id": "Carcinoma breast stage IV", "label": "Carcinoma breast stage IV", "shape": "dot", "size": 18.35160244256258, "title": "Carcinoma breast stage IV\nConfidence: 9.6%"}, {"color": "#16a085", "font": {"color": "white"}, "id": "Anxiety", "label": "Anxiety", "shape": "dot", "size": 16.673788856714964, "title": "Anxiety\nConfidence: 4.8%"}, {"color": "#27ae60", "font": {"color": "white"}, "id": "Dyspareunia", "label": "Dyspareunia", "shape": "dot", "size": 16.326212137937546, "title": "Dyspareunia\nConfidence: 3.8%"}, {"color": "#2980b9", "font": {"color": "white"}, "id": "Cryptorchidism", "label": "Cryptorchidism", "shape": "dot", "size": 16.165904235094786, "title": "Cryptorchidism\nConfidence: 3.3%"}, {"color": "#8e44ad", "font": {"color": "white"}, "id": "Breast Carcinoma", "label": "Breast Carcinoma", "shape": "dot", "size": 15.563422637060285, "title": "Breast Carcinoma\nConfidence: 1.6%"}, {"color": "#c0392b", "font": {"color": "white"}, "id": "Acute Coronary Syndrome", "label": "Acute Coronary Syndrome", "shape": "dot", "size": 15.0, "title": "Acute Coronary Syndrome\nConfidence: 0.0%"}]);
-                  edges = new vis.DataSet([{"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Predicted repurposing (100.0%)", "to": "Diabetes Mellitus, Non-Insulin-Dependent", "width": 8.0}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Predicted repurposing (14.8%)", "to": "Klinefelter Syndrome", "width": 1.182251214981079}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Predicted repurposing (13.5%)", "to": "Ocular Hypertension", "width": 1.077314853668213}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Predicted repurposing (10.4%)", "to": "Non-Small Cell Lung Carcinoma", "width": 0.8320390582084656}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Predicted repurposing (9.6%)", "to": "Carcinoma breast stage IV", "width": 0.7660805583000183}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Predicted repurposing (4.8%)", "to": "Anxiety", "width": 0.38258031010627747}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Predicted repurposing (3.8%)", "to": "Dyspareunia", "width": 0.3031342029571533}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Predicted repurposing (3.3%)", "to": "Cryptorchidism", "width": 0.26649239659309387}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Predicted repurposing (1.6%)", "to": "Breast Carcinoma", "width": 0.12878231704235077}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Predicted repurposing (0.0%)", "to": "Acute Coronary Syndrome", "width": 0.0}]);
+                  nodes = new vis.DataSet([{"color": "#e74c3c", "font": {"color": "white"}, "id": "Metformin", "label": "Metformin", "shape": "dot", "size": 50, "title": "Drug: Metformin"}, {"color": "#00d4aa", "font": {"color": "white"}, "id": "Diabetes Mellitus, Non-Insulin-Dependent", "label": "Diabetes Mellitus, N...", "shape": "dot", "size": 50.0, "title": "Diabetes Mellitus, Non-Insulin-Dependent\nConfidence: 100.0%"}, {"color": "#3498db", "font": {"color": "white"}, "id": "Klinefelter Syndrome", "label": "Klinefelter Syndrome", "shape": "dot", "size": 20.17234906554222, "title": "Klinefelter Syndrome\nConfidence: 14.8%"}, {"color": "#9b59b6", "font": {"color": "white"}, "id": "Ocular Hypertension", "label": "Ocular Hypertension", "shape": "dot", "size": 19.71325248479843, "title": "Ocular Hypertension\nConfidence: 13.5%"}, {"color": "#f39c12", "font": {"color": "white"}, "id": "Non-Small Cell Lung Carcinoma", "label": "Non-Small Cell Lung ...", "shape": "dot", "size": 18.640170879662037, "title": "Non-Small Cell Lung Carcinoma\nConfidence: 10.4%"}, {"color": "#1abc9c", "font": {"color": "white"}, "id": "Carcinoma breast stage IV", "label": "Carcinoma breast sta...", "shape": "dot", "size": 18.35160244256258, "title": "Carcinoma breast stage IV\nConfidence: 9.6%"}, {"color": "#16a085", "font": {"color": "white"}, "id": "Anxiety", "label": "Anxiety", "shape": "dot", "size": 16.673788856714964, "title": "Anxiety\nConfidence: 4.8%"}, {"color": "#27ae60", "font": {"color": "white"}, "id": "Dyspareunia", "label": "Dyspareunia", "shape": "dot", "size": 16.326212137937546, "title": "Dyspareunia\nConfidence: 3.8%"}, {"color": "#2980b9", "font": {"color": "white"}, "id": "Cryptorchidism", "label": "Cryptorchidism", "shape": "dot", "size": 16.165904235094786, "title": "Cryptorchidism\nConfidence: 3.3%"}, {"color": "#8e44ad", "font": {"color": "white"}, "id": "Breast Carcinoma", "label": "Breast Carcinoma", "shape": "dot", "size": 15.563422637060285, "title": "Breast Carcinoma\nConfidence: 1.6%"}, {"color": "#c0392b", "font": {"color": "white"}, "id": "Acute Coronary Syndrome", "label": "Acute Coronary Syndr...", "shape": "dot", "size": 15.0, "title": "Acute Coronary Syndrome\nConfidence: 0.0%"}]);
+                  edges = new vis.DataSet([{"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Score: 100.0%", "to": "Diabetes Mellitus, Non-Insulin-Dependent", "width": 8.0}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Score: 14.8%", "to": "Klinefelter Syndrome", "width": 1.182251214981079}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Score: 13.5%", "to": "Ocular Hypertension", "width": 1.077314853668213}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Score: 10.4%", "to": "Non-Small Cell Lung Carcinoma", "width": 0.8320390582084656}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Score: 9.6%", "to": "Carcinoma breast stage IV", "width": 0.7660805583000183}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Score: 4.8%", "to": "Anxiety", "width": 0.38258031010627747}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Score: 3.8%", "to": "Dyspareunia", "width": 0.3031342029571533}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Score: 3.3%", "to": "Cryptorchidism", "width": 0.26649239659309387}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Score: 1.6%", "to": "Breast Carcinoma", "width": 0.12878231704235077}, {"color": {"color": "#ffffff44", "highlight": "#00d4aa"}, "from": "Metformin", "title": "Score: 0.0%", "to": "Acute Coronary Syndrome", "width": 0.0}]);
 
                   nodeColors = {};
                   allNodes = nodes.get({ returnType: "Object" });
@@ -100,7 +294,44 @@
                   // adding nodes and edges to the graph
                   data = {nodes: nodes, edges: edges};
 
-                  var options = {"physics": {"enabled": true, "stabilization": {"iterations": 150}, "barnesHut": {"gravitationalConstant": -8000, "centralGravity": 0.3, "springLength": 200, "springConstant": 0.04}}, "edges": {"smooth": {"type": "continuous"}}};
+                  var options = {
+    "configure": {
+        "enabled": false
+    },
+    "edges": {
+        "color": {
+            "inherit": true
+        },
+        "smooth": {
+            "enabled": true,
+            "type": "continuous"
+        }
+    },
+    "interaction": {
+        "dragNodes": true,
+        "hideEdgesOnDrag": false,
+        "hideNodesOnDrag": false
+    },
+    "physics": {
+        "enabled": true,
+        "forceAtlas2Based": {
+            "avoidOverlap": 0,
+            "centralGravity": 0.01,
+            "damping": 0.4,
+            "gravitationalConstant": -50,
+            "springConstant": 0.08,
+            "springLength": 100
+        },
+        "solver": "forceAtlas2Based",
+        "stabilization": {
+            "enabled": true,
+            "fit": true,
+            "iterations": 1000,
+            "onlyDynamicEdges": false,
+            "updateInterval": 50
+        }
+    }
+};
 
                   
 
