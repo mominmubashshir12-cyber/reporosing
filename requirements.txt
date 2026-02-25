@@ -12,3 +12,5 @@ scipy>=1.11.0
 openpyxl>=3.1.0
 duckduckgo-search>=4.0.0
 requests>=2.31.0
+biopython>=1.81
+rdkit>=2023.3.1

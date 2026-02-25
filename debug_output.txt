@@ -1,13 +1,23 @@
-Inspecting DDGS object...
-Methods in DDGS:
-['client', 'headers', 'images', 'news', 'parser', 'proxy', 'sleep_timestamp', 'text', 'timeout', 'videos']
+======================================================================
+Traceback (most recent call last):
+  File "C:\Users\shoai\OneDrive\Desktop\FUZAIL PROJECT\model\train_kge_complete.py", line 297, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\shoai\OneDrive\Desktop\FUZAIL PROJECT\model\train_kge_complete.py", line 20, in main
+    print("\U0001f9ec DRUG REPURPOSING AI - KNOWLEDGE GRAPH EMBEDDING TRAINING")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\U0001f9ec' in position 0: character maps to <undefined>
 
-Signature of text method:
-(keywords: 'str', region: 'str | None' = None, safesearch: 'str' = 'moderate', timelimit: 'str | None' = None, backend: 'str' = 'auto', max_results: 'int | None' = None) -> 'list[dict[str, str]]'
+During handling of the above exception, another exception occurred:
 
-Attempting search with 'max_results=5':
-Result count: 5
-
-Attempting search with 'max_results' skipped:
-Result count with default: 5
-{'title': 'Metformin: Uses, Dosage, Side Effects, Warnings - Drugs.com', 'href': 'https://www.drugs.com/metformin.html', 'body': 'Aug 22, 2023 · Metformin is an oral diabetes medicine used together with diet and exercise to improve blood sugar control …'}
+Traceback (most recent call last):
+  File "C:\Users\shoai\OneDrive\Desktop\FUZAIL PROJECT\model\train_kge_complete.py", line 299, in <module>
+    print(f"\n\u274c FATAL ERROR: {e}")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u274c' in position 2: character maps to <undefined>

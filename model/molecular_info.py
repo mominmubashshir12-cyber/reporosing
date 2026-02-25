@@ -125,7 +125,7 @@ def get_molecular_info(drug_name: str) -> Tuple[Optional[Dict], Optional[str]]:
             if db_drug.lower() in drug_name_lower or drug_name_lower in db_drug.lower():
                 return data, None
         
-        return None, f"Molecular data not available for '{drug_name}'"
+        return None, f"Detailed molecular data not yet available for '{drug_name}'"
         
     except Exception as e:
         return None, f"Error fetching molecular data: {str(e)}"
@@ -136,7 +136,7 @@ def format_molecular_info(drug_name: str) -> str:
     data, error = get_molecular_info(drug_name)
     
     if error:
-        return f"ℹ️ {error}"
+        return f"ℹ️ Molecular data is being expanded. Currently available for select drugs."
     
     output = f"### 🧪 Molecular Information: {drug_name}\n\n"
     output += f"**Chemical Formula:** {data['formula']}\n\n"

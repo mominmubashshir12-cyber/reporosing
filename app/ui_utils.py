@@ -128,6 +128,15 @@ def render_login_styles():
                 border-color: #00F2C2 !important;
                 box-shadow: 0 0 10px rgba(0, 242, 194, 0.2) !important;
             }
+
+            /* Force label color for inputs in login form */
+            .stTextInput label p {
+                color: #E0E0E0 !important;
+                font-size: 0.9rem;
+            }
+            .stTextInput label {
+                color: #E0E0E0 !important;
+            }
             
             /* Tabs in login */
             .stTabs [data-baseweb="tab-list"] {
@@ -145,8 +154,11 @@ def render_login_styles():
             }
             
             /* Hide sidebar on login if possible (or style it away) */
-            [data-testid="stSidebar"] {
-                display: none;
+            /* Hide sidebar on login if possible (or style it away) */
+            section[data-testid="stSidebar"], [data-testid="stSidebar"] {
+                display: none !important;
+                width: 0px !important;
+                visibility: hidden !important;
             }
             
             /* Custom Login Animation */

@@ -3,8 +3,8 @@ import json
 
 print("Testing DuckDuckGo Search...")
 try:
-    results = list(DDGS().text("Metformin", max_results=5))
-    print(f"Found {len(results)} results.")
-    print(json.dumps(results[:1], indent=2))
+    results = DDGS().text("Metformin diabetes", max_results=3)
+    print(json.dumps(results, indent=2))
+    print("SUCCESS: Fetched data from DDG.")
 except Exception as e:
-    print(f"Error: {e}")
+    print(f"FAILURE: {e}")

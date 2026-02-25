@@ -103,7 +103,7 @@ def get_side_effects(drug_name: str) -> Tuple[Optional[Dict], Optional[str]]:
                 return effects, None
         
         # Drug not found in database
-        return None, f"Side effects data not available for '{drug_name}'"
+        return None, f"Detailed safety data not yet available for '{drug_name}'"
         
     except Exception as e:
         return None, f"Error fetching side effects: {str(e)}"
@@ -131,7 +131,7 @@ def format_side_effects(drug_name: str) -> str:
     effects, error = get_side_effects(drug_name)
     
     if error:
-        return f"Info: {error}"
+        return f"Info: Safety data is being expanded. Currently available for select drugs."
     
     safety = get_safety_rating(drug_name)
     

@@ -1,1 +1,5 @@
-{"failed_for": 0, "treats": 1}
+{
+  "interacts_with": 0,
+  "targets": 1,
+  "treats": 2
+}

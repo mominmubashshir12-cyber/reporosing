@@ -1,0 +1,26 @@
+=== Drug Repurposing AI ===
+Loading entity mappings...
+Loaded 3008 entities and 2 relations
+Loading trained model...
+Model loaded successfully
+Loading RepoDB data...
+Found 1465 diseases
+
+Generating predictions for: Metformin
+Scoring 1465 candidate diseases...
+
+============================================================
+Top 10 Repurposing Candidates for Metformin:
+============================================================
+                                 disease  normalized_score
+Diabetes Mellitus, Non-Insulin-Dependent          1.000000
+                    Klinefelter Syndrome          0.580803
+                     Ocular Hypertension          0.574350
+           Non-Small Cell Lung Carcinoma          0.559269
+               Carcinoma breast stage IV          0.555214
+                                 Anxiety          0.531634
+                             Dyspareunia          0.526749
+                          Cryptorchidism          0.524496
+                        Breast Carcinoma          0.516029
+                 Acute Coronary Syndrome          0.508111
+============================================================

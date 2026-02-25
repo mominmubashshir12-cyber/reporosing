@@ -20,55 +20,65 @@ class AdverseEventModel:
         self._load_data()
 
     def _load_data(self):
-        """Load AE data. For prototype, we use a curated dictionary if DB missing."""
-        # In a real app, this would load a processed FAERS parquet file
-        # Here we seed with common drugs for demonstration
-        self.ae_db = {
-            'Metformin': {
-                'common': ['Gastrointestinal discomfort', 'Nausea', 'Diarrhea'],
-                'serious': ['Lactic acidosis (very rare)', 'Vitamin B12 deficiency'],
-                'risk_score': 1.2,
-                'risk_level': 'Low Risk'
-            },
-            'Aspirin': {
-                'common': ['Heartburn', 'Nausea', 'Upset stomach'],
-                'serious': ['GI bleeding', 'Ulceration', 'Tinnitus'],
-                'risk_score': 2.5,
-                'risk_level': 'Moderate Risk'
-            },
-            'Lisinopril': {
-                'common': ['Dry cough', 'Dizziness', 'Headache'],
-                'serious': ['Angioedema', 'Hyperkalemia', 'Renal impairment'],
-                'risk_score': 2.1,
-                'risk_level': 'Moderate Risk'
-            },
-            'Atorvastatin': {
-                'common': ['Muscle pain', 'Diarrhea', 'Nausea'],
-                'serious': ['Rhabdomyolysis', 'Liver toxicity'],
-                'risk_score': 2.8,
-                'risk_level': 'Moderate Risk'
-            },
-             'Clozapine': {
-                'common': ['Drowsiness', 'Dizziness', 'Headache'],
-                'serious': ['Agranulocytosis', 'Myocarditis', 'Seizures'],
-                'risk_score': 4.5,
-                'risk_level': 'High Risk'
-            }
-        }
+        """No static data loaded. All dynamic."""
+        pass
     
     def predict_adverse_events(self, drug_name: str) -> Dict:
-        """Predict AEs for a drug."""
-        # 1. Check known database
-        if drug_name in self.ae_db:
-            return self.ae_db[drug_name]
+        """
+        Dynamically fetch AE profile using Web Search.
+        No hardcoded database.
+        """
+        from duckduckgo_search import DDGS
         
-        # 2. Heuristic prediction based on similar drugs (mock logic for now)
-        # In full implementation, we'd use the similarity model here
+        common_effects = set()
+        serious_effects = set()
+        risk_score = 0.0
+        
+        try:
+            ddgs = DDGS()
+            # 1. Search for Common Side Effects
+            results_common = ddgs.text(f"common side effects of {drug_name}", max_results=10)
+            if results_common:
+                # Simple keyword extraction (naive NLP)
+                text_blob = " ".join([r.get('body', '') for r in results_common]).lower()
+                
+                # List of common symptoms to scan for
+                common_tokens = ['nausea', 'headache', 'dizziness', 'diarrhea', 'fatigue', 'rash', 'vomiting', 'pain', 'insomnia', 'drowsiness']
+                for token in common_tokens:
+                    if token in text_blob:
+                        common_effects.add(token.capitalize())
+                        risk_score += 0.2
+            
+            # 2. Search for Serious/Severe/Blackbox
+            results_severe = ddgs.text(f"severe adverse events black box warning {drug_name}", max_results=10)
+            if results_severe:
+                text_blob = " ".join([r.get('body', '') for r in results_severe]).lower()
+                
+                severe_tokens = ['death', 'stroke', 'heart attack', 'failure', 'bleeding', 'cancer', 'seizure', 'coma', 'anaphylaxis', 'toxicity']
+                for token in severe_tokens:
+                    if token in text_blob:
+                        serious_effects.add(token.capitalize() + " (Mentioned in web results)")
+                        risk_score += 1.5
+
+        except Exception as e:
+            common_effects.add("Error fetching data")
+        
+        # Fallback if web search returns nothing (don't return empty)
+        if not common_effects and not serious_effects:
+             common_effects.add("Check official label")
+             
+        # Determine Risk Level
+        risk_level = "Low Risk"
+        if risk_score > 4:
+            risk_level = "High Risk"
+        elif risk_score > 2:
+            risk_level = "Moderate Risk"
+            
         return {
-            'common': ['Nausea', 'Headache', 'Dizziness'],
-            'serious': ['None predicted with high confidence'],
-            'risk_score': 1.5,
-            'risk_level': 'Low Risk (Predicted)'
+            'common': list(common_effects) if common_effects else ["See official sources"],
+            'serious': list(serious_effects) if serious_effects else ["None flagged in top results"],
+            'risk_score': round(min(risk_score, 10), 1),
+            'risk_level': f"{risk_level} (Web Estimated)"
         }
 
     def get_interaction_risk(self, drug1: str, drug2: str) -> Dict:

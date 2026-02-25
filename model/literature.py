@@ -98,6 +98,162 @@ class LiteratureModel:
                 
         return papers
 
+    def search_clinical_trials(self, query: str, max_results: int = 10) -> Tuple[List[Dict], Optional[str]]:
+        """
+        Search ClinicalTrials.gov for clinical trial data.
+        Returns a list of trials with NCT ID, title, status, phase, conditions, interventions.
+        """
+        try:
+            import requests
+            url = "https://clinicaltrials.gov/api/v2/studies"
+            params = {
+                "query.term": query,
+                "pageSize": max_results,
+                "format": "json"
+            }
+            
+            response = requests.get(url, params=params, timeout=30)
+            response.raise_for_status()
+            
+            data = response.json()
+            studies = data.get("studies", [])
+            
+            trials = []
+            for study in studies:
+                protocol = study.get("protocolSection", {})
+                id_module = protocol.get("identificationModule", {})
+                status_module = protocol.get("statusModule", {})
+                design_module = protocol.get("designModule", {})
+                conditions_module = protocol.get("conditionsModule", {})
+                arms_module = protocol.get("armsInterventionsModule", {})
+                
+                nct_id = id_module.get("nctId", "N/A")
+                title = id_module.get("officialTitle", id_module.get("briefTitle", "No Title"))
+                status = status_module.get("overallStatus", "Unknown")
+                
+                # Phase
+                phases = design_module.get("phases", [])
+                phase = ", ".join(phases) if phases else "Not Specified"
+                
+                # Conditions
+                conditions = conditions_module.get("conditions", [])
+                conditions_str = ", ".join(conditions[:3]) if conditions else "N/A"
+                
+                # Interventions
+                interventions = arms_module.get("interventions", [])
+                intervention_names = [i.get("name", "") for i in interventions[:3]]
+                interventions_str = ", ".join(intervention_names) if intervention_names else "N/A"
+                
+                trials.append({
+                    'nct_id': nct_id,
+                    'title': title,
+                    'status': status,
+                    'phase': phase,
+                    'conditions': conditions_str,
+                    'interventions': interventions_str,
+                    'url': f"https://clinicaltrials.gov/study/{nct_id}"
+                })
+                
+            return trials, None
+            
+        except Exception as e:
+            return [], f"ClinicalTrials.gov search error: {str(e)}"
+
+    def search_arxiv(self, query: str, max_results: int = 10) -> Tuple[List[Dict], Optional[str]]:
+        """
+        Search Arxiv for papers.
+        Returns a list of papers with title, authors, year, abstract, and url.
+        """
+        try:
+            import requests
+            import xml.etree.ElementTree as ET
+            import urllib.parse
+            
+            encoded_query = urllib.parse.quote(query)
+            url = f"http://export.arxiv.org/api/query?search_query=all:{encoded_query}&start=0&max_results={max_results}"
+            
+            response = requests.get(url, timeout=30)
+            response.raise_for_status()
+            
+            root = ET.fromstring(response.content)
+            ns = {'atom': 'http://www.w3.org/2005/Atom'}
+            entries = root.findall('atom:entry', ns)
+            
+            papers = []
+            for entry in entries:
+                title = entry.find('atom:title', ns).text.strip().replace('\n', ' ')
+                authors_elements = entry.findall('atom:author', ns)
+                authors = [a.find('atom:name', ns).text for a in authors_elements[:5]]
+                authors_str = ", ".join(authors[:3])
+                if len(authors) > 3:
+                    authors_str += " et al."
+                    
+                published = entry.find('atom:published', ns).text[:10]
+                year = published[:4]
+                summary = entry.find('atom:summary', ns).text.strip()
+                link = entry.find('atom:id', ns).text
+                
+                papers.append({
+                    'title': title,
+                    'authors_str': authors_str,
+                    'journal': 'arXiv Preprint',
+                    'year': year,
+                    'abstract': summary,
+                    'url': link,
+                    'pmid': '',  # For consistency with PubMed format
+                    'citations': []
+                })
+                
+            return papers, None
+            
+        except Exception as e:
+            return [], f"Arxiv search error: {str(e)}"
+
+    def search_google_news(self, query: str, max_results: int = 10) -> Tuple[List[Dict], Optional[str]]:
+        """
+        Search Google News RSS for articles.
+        Returns a list of articles with title, source, link, published date.
+        """
+        try:
+            import requests
+            import xml.etree.ElementTree as ET
+            import urllib.parse
+            
+            encoded_query = urllib.parse.quote(f"{query} drug research")
+            url = f"https://news.google.com/rss/search?q={encoded_query}&hl=en-US&gl=US&ceid=US:en"
+            
+            response = requests.get(url, timeout=30)
+            response.raise_for_status()
+            
+            root = ET.fromstring(response.content)
+            items = root.findall('.//item')
+            
+            articles = []
+            for item in items[:max_results]:
+                title = item.find('title').text
+                link = item.find('link').text
+                pub_date = item.find('pubDate').text if item.find('pubDate') is not None else "Recent"
+                
+                # Extract source from title if present
+                source = "Google News"
+                if " - " in title:
+                    parts = title.rsplit(" - ", 1)
+                    title = parts[0]
+                    source = parts[1]
+                
+                articles.append({
+                    'title': title,
+                    'source': source,
+                    'url': link,
+                    'published': pub_date,
+                    'abstract': title  # Use title as excerpt for consistency
+                })
+                
+            return articles, None
+            
+        except Exception as e:
+            return [], f"Google News search error: {str(e)}"
+
     def summarize_abstract(self, text: str, num_sentences: int = 2) -> str:
         """
         Simple extractive summarization based on word frequency.

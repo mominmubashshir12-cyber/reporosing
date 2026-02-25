@@ -2,10 +2,204 @@
     <head>
         <meta charset="utf-8">
         
-            <script src="lib/bindings/utils.js"></script>
+            <script>function neighbourhoodHighlight(params) {
+  // console.log("in nieghbourhoodhighlight");
+  allNodes = nodes.get({ returnType: "Object" });
+  // originalNodes = JSON.parse(JSON.stringify(allNodes));
+  // if something is selected:
+  if (params.nodes.length > 0) {
+    highlightActive = true;
+    var i, j;
+    var selectedNode = params.nodes[0];
+    var degrees = 2;
+
+    // mark all nodes as hard to read.
+    for (let nodeId in allNodes) {
+      // nodeColors[nodeId] = allNodes[nodeId].color;
+      allNodes[nodeId].color = "rgba(200,200,200,0.5)";
+      if (allNodes[nodeId].hiddenLabel === undefined) {
+        allNodes[nodeId].hiddenLabel = allNodes[nodeId].label;
+        allNodes[nodeId].label = undefined;
+      }
+    }
+    var connectedNodes = network.getConnectedNodes(selectedNode);
+    var allConnectedNodes = [];
+
+    // get the second degree nodes
+    for (i = 1; i < degrees; i++) {
+      for (j = 0; j < connectedNodes.length; j++) {
+        allConnectedNodes = allConnectedNodes.concat(
+          network.getConnectedNodes(connectedNodes[j])
+        );
+      }
+    }
+
+    // all second degree nodes get a different color and their label back
+    for (i = 0; i < allConnectedNodes.length; i++) {
+      // allNodes[allConnectedNodes[i]].color = "pink";
+      allNodes[allConnectedNodes[i]].color = "rgba(150,150,150,0.75)";
+      if (allNodes[allConnectedNodes[i]].hiddenLabel !== undefined) {
+        allNodes[allConnectedNodes[i]].label =
+          allNodes[allConnectedNodes[i]].hiddenLabel;
+        allNodes[allConnectedNodes[i]].hiddenLabel = undefined;
+      }
+    }
+
+    // all first degree nodes get their own color and their label back
+    for (i = 0; i < connectedNodes.length; i++) {
+      // allNodes[connectedNodes[i]].color = undefined;
+      allNodes[connectedNodes[i]].color = nodeColors[connectedNodes[i]];
+      if (allNodes[connectedNodes[i]].hiddenLabel !== undefined) {
+        allNodes[connectedNodes[i]].label =
+          allNodes[connectedNodes[i]].hiddenLabel;
+        allNodes[connectedNodes[i]].hiddenLabel = undefined;
+      }
+    }
+
+    // the main node gets its own color and its label back.
+    // allNodes[selectedNode].color = undefined;
+    allNodes[selectedNode].color = nodeColors[selectedNode];
+    if (allNodes[selectedNode].hiddenLabel !== undefined) {
+      allNodes[selectedNode].label = allNodes[selectedNode].hiddenLabel;
+      allNodes[selectedNode].hiddenLabel = undefined;
+    }
+  } else if (highlightActive === true) {
+    // console.log("highlightActive was true");
+    // reset all nodes
+    for (let nodeId in allNodes) {
+      // allNodes[nodeId].color = "purple";
+      allNodes[nodeId].color = nodeColors[nodeId];
+      // delete allNodes[nodeId].color;
+      if (allNodes[nodeId].hiddenLabel !== undefined) {
+        allNodes[nodeId].label = allNodes[nodeId].hiddenLabel;
+        allNodes[nodeId].hiddenLabel = undefined;
+      }
+    }
+    highlightActive = false;
+  }
+
+  // transform the object into an array
+  var updateArray = [];
+  if (params.nodes.length > 0) {
+    for (let nodeId in allNodes) {
+      if (allNodes.hasOwnProperty(nodeId)) {
+        // console.log(allNodes[nodeId]);
+        updateArray.push(allNodes[nodeId]);
+      }
+    }
+    nodes.update(updateArray);
+  } else {
+    // console.log("Nothing was selected");
+    for (let nodeId in allNodes) {
+      if (allNodes.hasOwnProperty(nodeId)) {
+        // console.log(allNodes[nodeId]);
+        // allNodes[nodeId].color = {};
+        updateArray.push(allNodes[nodeId]);
+      }
+    }
+    nodes.update(updateArray);
+  }
+}
+
+function filterHighlight(params) {
+  allNodes = nodes.get({ returnType: "Object" });
+  // if something is selected:
+  if (params.nodes.length > 0) {
+    filterActive = true;
+    let selectedNodes = params.nodes;
+
+    // hiding all nodes and saving the label
+    for (let nodeId in allNodes) {
+      allNodes[nodeId].hidden = true;
+      if (allNodes[nodeId].savedLabel === undefined) {
+        allNodes[nodeId].savedLabel = allNodes[nodeId].label;
+        allNodes[nodeId].label = undefined;
+      }
+    }
+
+    for (let i=0; i < selectedNodes.length; i++) {
+      allNodes[selectedNodes[i]].hidden = false;
+      if (allNodes[selectedNodes[i]].savedLabel !== undefined) {
+        allNodes[selectedNodes[i]].label = allNodes[selectedNodes[i]].savedLabel;
+        allNodes[selectedNodes[i]].savedLabel = undefined;
+      }
+    }
+
+  } else if (filterActive === true) {
+    // reset all nodes
+    for (let nodeId in allNodes) {
+      allNodes[nodeId].hidden = false;
+      if (allNodes[nodeId].savedLabel !== undefined) {
+        allNodes[nodeId].label = allNodes[nodeId].savedLabel;
+        allNodes[nodeId].savedLabel = undefined;
+      }
+    }
+    filterActive = false;
+  }
+
+  // transform the object into an array
+  var updateArray = [];
+  if (params.nodes.length > 0) {
+    for (let nodeId in allNodes) {
+      if (allNodes.hasOwnProperty(nodeId)) {
+        updateArray.push(allNodes[nodeId]);
+      }
+    }
+    nodes.update(updateArray);
+  } else {
+    for (let nodeId in allNodes) {
+      if (allNodes.hasOwnProperty(nodeId)) {
+        updateArray.push(allNodes[nodeId]);
+      }
+    }
+    nodes.update(updateArray);
+  }
+}
+
+function selectNode(nodes) {
+  network.selectNodes(nodes);
+  neighbourhoodHighlight({ nodes: nodes });
+  return nodes;
+}
+
+function selectNodes(nodes) {
+  network.selectNodes(nodes);
+  filterHighlight({nodes: nodes});
+  return nodes;
+}
+
+function highlightFilter(filter) {
+  let selectedNodes = []
+  let selectedProp = filter['property']
+  if (filter['item'] === 'node') {
+    let allNodes = nodes.get({ returnType: "Object" });
+    for (let nodeId in allNodes) {
+      if (allNodes[nodeId][selectedProp] && filter['value'].includes((allNodes[nodeId][selectedProp]).toString())) {
+        selectedNodes.push(nodeId)
+      }
+    }
+  }
+  else if (filter['item'] === 'edge'){
+    let allEdges = edges.get({returnType: 'object'});
+    // check if the selected property exists for selected edge and select the nodes connected to the edge
+    for (let edge in allEdges) {
+      if (allEdges[edge][selectedProp] && filter['value'].includes((allEdges[edge][selectedProp]).toString())) {
+        selectedNodes.push(allEdges[edge]['from'])
+        selectedNodes.push(allEdges[edge]['to'])
+      }
+    }
+  }
+  selectNodes(selectedNodes)
+}</script>
             <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/dist/dist/vis-network.min.css" integrity="sha512-WgxfT5LWjfszlPHXRmBWHkV2eceiWTOBvrKCNbdgDYTHrT2AeLCGbF4sZlZw3UMN3WtL0tGUoIAKsu8mllg/XA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
             <script src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/dist/vis-network.min.js" integrity="sha512-LnvoEWDFrqGHlHmDD2101OrLcbsfkrzoSpvtSQtxK3RMnRV0eOkhhBN2dXHKRrUU8p2DGRTk35n4O8nWSVe1mQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
             
+            
+            
+            
+            
+            
+
         
 <center>
 <h1></h1>
@@ -33,7 +227,7 @@
 
              #mynetwork {
                  width: 100%;
-                 height: 500px;
+                 height: 450px;
                  background-color: #0e1117;
                  border: 1px solid lightgray;
                  position: relative;
@@ -88,8 +282,8 @@
                   
 
                   // parsing and collecting nodes and edges from the python
-                  nodes = new vis.DataSet([{"color": "#00F2C2", "font": {"color": "white"}, "id": "Metformin", "label": "Metformin", "shape": "dot", "title": "drug", "value": 20}, {"color": "#FF9F43", "font": {"color": "white"}, "id": "AMPK signaling pathway", "label": "AMPK signaling pathway", "shape": "dot", "title": "pathway", "value": 15}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "PRKAA1", "label": "PRKAA1", "shape": "dot", "title": "gene", "value": 10}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "PRKAA2", "label": "PRKAA2", "shape": "dot", "title": "gene", "value": 10}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "MTOR", "label": "MTOR", "shape": "dot", "title": "gene", "value": 10}, {"color": "#FF9F43", "font": {"color": "white"}, "id": "Insulin signaling pathway", "label": "Insulin signaling pathway", "shape": "dot", "title": "pathway", "value": 15}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "INSR", "label": "INSR", "shape": "dot", "title": "gene", "value": 10}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "IRS1", "label": "IRS1", "shape": "dot", "title": "gene", "value": 10}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "PIK3CA", "label": "PIK3CA", "shape": "dot", "title": "gene", "value": 10}, {"color": "#FF9F43", "font": {"color": "white"}, "id": "Longevity regulating pathway", "label": "Longevity regulating pathway", "shape": "dot", "title": "pathway", "value": 15}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "SIRT1", "label": "SIRT1", "shape": "dot", "title": "gene", "value": 10}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "FOXO3", "label": "FOXO3", "shape": "dot", "title": "gene", "value": 10}]);
-                  edges = new vis.DataSet([{"from": "Metformin", "title": "affects", "to": "AMPK signaling pathway"}, {"from": "AMPK signaling pathway", "title": "involves", "to": "PRKAA1"}, {"from": "AMPK signaling pathway", "title": "involves", "to": "PRKAA2"}, {"from": "AMPK signaling pathway", "title": "involves", "to": "MTOR"}, {"from": "Metformin", "title": "affects", "to": "Insulin signaling pathway"}, {"from": "Insulin signaling pathway", "title": "involves", "to": "INSR"}, {"from": "Insulin signaling pathway", "title": "involves", "to": "IRS1"}, {"from": "Insulin signaling pathway", "title": "involves", "to": "PIK3CA"}, {"from": "Metformin", "title": "affects", "to": "Longevity regulating pathway"}, {"from": "Longevity regulating pathway", "title": "involves", "to": "SIRT1"}, {"from": "Longevity regulating pathway", "title": "involves", "to": "FOXO3"}]);
+                  nodes = new vis.DataSet([{"color": "#e74c3c", "font": {"color": "white"}, "id": "Metformin", "label": "Metformin", "shape": "dot", "title": "drug", "value": 20}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "AMPK Signaling Pathway", "label": "AMPK Signaling Pathway", "shape": "dot", "title": "pathway", "value": 15}, {"color": "#00F2C2", "font": {"color": "white"}, "id": "PRKAA1", "label": "PRKAA1", "shape": "dot", "title": "gene", "value": 10}, {"color": "#00F2C2", "font": {"color": "white"}, "id": "PRKAA2", "label": "PRKAA2", "shape": "dot", "title": "gene", "value": 10}, {"color": "#00F2C2", "font": {"color": "white"}, "id": "MTOR", "label": "MTOR", "shape": "dot", "title": "gene", "value": 10}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "Insulin Signaling Pathway", "label": "Insulin Signaling Pathway", "shape": "dot", "title": "pathway", "value": 15}, {"color": "#00F2C2", "font": {"color": "white"}, "id": "INSR", "label": "INSR", "shape": "dot", "title": "gene", "value": 10}, {"color": "#00F2C2", "font": {"color": "white"}, "id": "IRS1", "label": "IRS1", "shape": "dot", "title": "gene", "value": 10}, {"color": "#00F2C2", "font": {"color": "white"}, "id": "PIK3CA", "label": "PIK3CA", "shape": "dot", "title": "gene", "value": 10}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "Longevity Regulating Pathway", "label": "Longevity Regulating Pathway", "shape": "dot", "title": "pathway", "value": 15}, {"color": "#00F2C2", "font": {"color": "white"}, "id": "SIRT1", "label": "SIRT1", "shape": "dot", "title": "gene", "value": 10}, {"color": "#00F2C2", "font": {"color": "white"}, "id": "FOXO3", "label": "FOXO3", "shape": "dot", "title": "gene", "value": 10}]);
+                  edges = new vis.DataSet([{"from": "Metformin", "title": "affects", "to": "AMPK Signaling Pathway"}, {"from": "AMPK Signaling Pathway", "title": "involves", "to": "PRKAA1"}, {"from": "AMPK Signaling Pathway", "title": "involves", "to": "PRKAA2"}, {"from": "AMPK Signaling Pathway", "title": "involves", "to": "MTOR"}, {"from": "Metformin", "title": "affects", "to": "Insulin Signaling Pathway"}, {"from": "Insulin Signaling Pathway", "title": "involves", "to": "INSR"}, {"from": "Insulin Signaling Pathway", "title": "involves", "to": "IRS1"}, {"from": "Insulin Signaling Pathway", "title": "involves", "to": "PIK3CA"}, {"from": "Metformin", "title": "affects", "to": "Longevity Regulating Pathway"}, {"from": "Longevity Regulating Pathway", "title": "involves", "to": "SIRT1"}, {"from": "Longevity Regulating Pathway", "title": "involves", "to": "FOXO3"}]);
 
                   nodeColors = {};
                   allNodes = nodes.get({ returnType: "Object" });
@@ -126,7 +320,7 @@
             "damping": 0.4,
             "gravitationalConstant": -50,
             "springConstant": 0.08,
-            "springLength": 100
+            "springLength": 120
         },
         "solver": "forceAtlas2Based",
         "stabilization": {

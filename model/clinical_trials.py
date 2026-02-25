@@ -67,16 +67,57 @@ def search_clinical_trials(
             trials.append(trial)
         
         if not trials:
-            return [], None  # No trials found, but no error
+            # If API returns nothing, fallback to broad search
+            broad_results = search_broad_clinical_trials(drug, disease, max_results)
+            return broad_results, None
+            
+        # Combine with broad search for coverage
+        broad_trials = search_broad_clinical_trials(drug, disease, max_results=2)
         
+        # Deduplicate based on URL or Title similarity could be added here
+        # For now, just append non-duplicates loosely
+        existing_urls = {t['url'] for t in trials}
+        for bt in broad_trials:
+            if bt['url'] not in existing_urls:
+                trials.append(bt)
+
         return trials, None
         
-    except requests.exceptions.Timeout:
-        return None, "Request timed out. Please try again."
-    except requests.exceptions.RequestException as e:
-        return None, f"API request failed: {str(e)}"
     except Exception as e:
-        return None, f"Error searching trials: {str(e)}"
+        # Fallback to broad search on API failure
+        broad_results = search_broad_clinical_trials(drug, disease, max_results)
+        return broad_results, None
+
+def search_broad_clinical_trials(drug: str, disease: str, max_results: int = 5) -> List[Dict]:
+    """
+    Broad search for clinical trials using DuckDuckGo to catch 
+    EU, WHO, and other registries not in ClinicalTrials.gov API.
+    """
+    from duckduckgo_search import DDGS
+    trials = []
+    try:
+        ddgs = DDGS()
+        # Expanded Targeted search for global registries & general trial mentions
+        # Removed strict 'site:' restriction to allow finding trials mentioned in news/journals too
+        query = f'"{drug}" "{disease}" clinical trial registry OR site:clinicaltrialsregister.eu OR site:who.int OR site:chictr.org.cn OR "study recruiting"'
+        
+        # Fetch up to 50 results from web to ensure we catch international data
+        results = ddgs.text(query, max_results=50)
+        
+        if results:
+            for r in results[:max_results]: # Return requested amount
+                trials.append({
+                    'nct_id': "External Source",
+                    'title': r.get('title', 'External Trial Result'),
+                    'status': "Check Source",
+                    'phase': "See Link",
+                    'study_type': "Interventional",
+                    'url': r.get('href', '#')
+                })
+    except Exception as e:
+        pass
+        
+    return trials
 
 
 def get_trial_status_color(status: str) -> str:

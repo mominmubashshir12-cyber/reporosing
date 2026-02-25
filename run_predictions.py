@@ -11,17 +11,23 @@ print("=== Drug Repurposing AI ===")
 
 # Load mappings
 print("Loading entity mappings...")
-with open(r"c:\Users\USER\drug_repurposing_ai\model\entity_to_id.json", 'r') as f:
+from pathlib import Path
+BASE_DIR = Path(__file__).parent
+DATA_DIR = BASE_DIR / 'data'
+MODEL_DIR = BASE_DIR / 'model'
+
+with open(MODEL_DIR / "entity_to_id.json", 'r') as f:
     entity_to_id = json.load(f)
     
-with open(r"c:\Users\USER\drug_repurposing_ai\model\relation_to_id.json", 'r') as f:
+with open(MODEL_DIR / "relation_to_id.json", 'r') as f:
     relation_to_id = json.load(f)
 
 print(f"Loaded {len(entity_to_id)} entities and {len(relation_to_id)} relations")
 
 # Load model
 print("Loading trained model...")
-model = torch.load(r"c:\Users\USER\drug_repurposing_ai\model\trained_model\trained_model.pkl", 
+model_path = MODEL_DIR / "trained_model" / "trained_model.pkl"
+model = torch.load(model_path, 
                    map_location='cpu',
                    weights_only=False)  # Allow unpickling of PyKEEN model objects
 model.eval()
@@ -29,7 +35,7 @@ print("Model loaded successfully")
 
 # Load disease list
 print("Loading RepoDB data...")
-repodb = pd.read_csv(r"c:\Users\USER\drug_repurposing_ai\data\repodb_clean.csv")
+repodb = pd.read_csv(DATA_DIR / "repodb_clean.csv")
 all_diseases = set(repodb['ind_name'].str.strip().tolist())
 print(f"Found {len(all_diseases)} diseases")
 
@@ -78,8 +84,12 @@ else:
     results['normalized_score'] = 1.0
 
 # Display
-print(f"\n{'='*60}")
-print(f"Top 10 Repurposing Candidates for {drug_name}:")
-print(f"{'='*60}")
-print(results[['disease', 'normalized_score']].head(10).to_string(index=False))
-print(f"{'='*60}")
+output_file = Path("predictions_result.txt")
+with open(output_file, "w", encoding="utf-8") as f:
+    f.write(f"\n{'='*60}\n")
+    f.write(f"Top 10 Repurposing Candidates for {drug_name}:\n")
+    f.write(f"{'='*60}\n")
+    f.write(results[['disease', 'normalized_score']].head(10).to_string(index=False))
+    f.write(f"\n{'='*60}\n")
+
+print(f"Predictions saved to {output_file.absolute()}")

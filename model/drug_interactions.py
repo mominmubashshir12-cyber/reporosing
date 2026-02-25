@@ -7,84 +7,8 @@ from typing import List, Dict, Optional, Tuple
 
 
 # Drug interaction database (common interactions)
-DRUG_INTERACTIONS = {
-    "Warfarin": {
-        "major": {
-            "Aspirin": "Increased bleeding risk",
-            "Ibuprofen": "Increased bleeding risk",
-            "Metformin": "Hypoglycemia risk (monitor INR)",
-        },
-        "moderate": {
-            "Atorvastatin": "Increased warfarin effect",
-        }
-    },
-    "Aspirin": {
-        "major": {
-            "Warfarin": "Severe bleeding risk",
-            "Ibuprofen": "Increased GI bleeding risk",
-        },
-        "moderate": {
-            "Lisinopril": "Reduced antihypertensive effect",
-        }
-    },
-    "Metformin": {
-        "major": {
-            "Insulin": "Severe hypoglycemia risk",
-        },
-        "moderate": {
-            "Warfarin": "Monitor blood glucose",
-            "Lisinopril": "Enhanced hypoglycemic effect",
-        }
-    },
-    "Ibuprofen": {
-        "major": {
-            "Aspirin": "Increased GI bleeding",
-            "Warfarin": "Severe bleeding risk",
-        },
-        "moderate": {
-            "Lisinopril": "Reduced antihypertensive effect",
-        }
-    },
-    "Atorvastatin": {
-        "major": {
-            "Sildenafil": "Increased statin levels (rhabdomyolysis risk)",
-        },
-        "moderate": {
-            "Warfarin": "Monitor INR closely",
-        }
-    },
-    "Lisinopril": {
-        "moderate": {
-            "Ibuprofen": "Reduced blood pressure control",
-            "Aspirin": "Reduced antihypertensive effect",
-            "Metformin": "Enhanced hypoglycemic effect",
-        }
-    },
-    "Sildenafil": {
-        "major": {
-            "Atorvastatin": "Increased risk of side effects",
-        }
-    },
-    "Insulin": {
-        "major": {
-            "Metformin": "Severe hypoglycemia risk",
-        },
-        "moderate": {
-            "Lisinopril": "Enhanced hypoglycemic effect",
-        }
-    },
-    "Levothyroxine": {
-        "moderate": {
-            "Warfarin": "Altered anticoagulation",
-            "Insulin": "May require insulin dose adjustment",
-        }
-    },
-    "Thalidomide": {
-        "major": {
-            "Warfarin": "Increased bleeding or clotting risk",
-        }
-    }
-}
+# No hardcoded database. All dynamic now.
+DRUG_INTERACTIONS = {}
 
 
 def check_interactions(drug1: str, drug2: str) -> Tuple[Optional[Dict], Optional[str]]:
@@ -100,54 +24,47 @@ def check_interactions(drug1: str, drug2: str) -> Tuple[Optional[Dict], Optional
         interaction_dict contains: 'severity', 'description'
     """
     try:
-        # Normalize names
-        drug1_lower = drug1.lower().strip()
-        drug2_lower = drug2.lower().strip()
+        from duckduckgo_search import DDGS
+        ddgs = DDGS()
         
-        # Find matching drugs in database
-        matched_drug1 = None
-        matched_drug2 = None
+        # Search for interaction
+        query = f"drug interaction between {drug1} and {drug2} severe risk"
+        results = ddgs.text(query, max_results=10)
         
-        for db_drug in DRUG_INTERACTIONS.keys():
-            if db_drug.lower() in drug1_lower or drug1_lower in db_drug.lower():
-                matched_drug1 = db_drug
-            if db_drug.lower() in drug2_lower or drug2_lower in db_drug.lower():
-                matched_drug2 = db_drug
+        interaction_found = False
+        severity = "Low"
+        description = "No major warnings found in top web results."
         
-        if not matched_drug1 or not matched_drug2:
-            return None, f"Interaction data not available for this combination"
-        
-        # Check both directions
-        interaction = None
-        severity = None
-        
-        # Check drug1 -> drug2
-        if matched_drug1 in DRUG_INTERACTIONS:
-            if matched_drug2 in DRUG_INTERACTIONS[matched_drug1].get('major', {}):
-                interaction = DRUG_INTERACTIONS[matched_drug1]['major'][matched_drug2]
+        if results:
+            text_blob = " ".join([r.get('body', '') for r in results]).lower()
+            
+            # Keywords for severity
+            if "severe" in text_blob or "major" in text_blob or "avoid" in text_blob or "contraindicated" in text_blob:
                 severity = "MAJOR"
-            elif matched_drug2 in DRUG_INTERACTIONS[matched_drug1].get('moderate', {}):
-                interaction = DRUG_INTERACTIONS[matched_drug1]['moderate'][matched_drug2]
+                description = f"Web search indicates potential MAJOR interaction between {drug1} and {drug2}."
+                interaction_found = True
+            elif "moderate" in text_blob or "monitor" in text_blob or "caution" in text_blob:
                 severity = "MODERATE"
-        
-        # Check drug2 -> drug1 if not found
-        if not interaction and matched_drug2 in DRUG_INTERACTIONS:
-            if matched_drug1 in DRUG_INTERACTIONS[matched_drug2].get('major', {}):
-                interaction = DRUG_INTERACTIONS[matched_drug2]['major'][matched_drug1]
-                severity = "MAJOR"
-            elif matched_drug1 in DRUG_INTERACTIONS[matched_drug2].get('moderate', {}):
-                interaction = DRUG_INTERACTIONS[matched_drug2]['moderate'][matched_drug1]
-                severity = "MODERATE"
-        
-        if interaction:
+                description = f"Web search indicates potential MODERATE interaction. Monitoring suggested."
+                interaction_found = True
+            
+            # Try to grab a relevant snippet
+            if interaction_found:
+                 description += f" Source snippet: '{results[0].get('body', '')[:100]}...'"
+
+        if interaction_found:
             return {
                 'severity': severity,
-                'description': interaction,
-                'drug1': matched_drug1,
-                'drug2': matched_drug2
+                'description': description,
+                'drug1': drug1,
+                'drug2': drug2,
+                'disclaimer': (
+                    "⚠️ This interaction assessment is generated dynamically from web search patterns. "
+                    "Always consult a pharmacist or physician."
+                )
             }, None
         else:
-            return None, "No known significant interactions"
+            return None, "No major interactions matched in web search."
         
     except Exception as e:
         return None, f"Error checking interactions: {str(e)}"
@@ -163,29 +80,13 @@ def get_all_interactions(drug_name: str) -> Tuple[Optional[Dict], Optional[str]]
     Returns:
         Tuple of (interactions_dict, error_message)
     """
-    try:
-        drug_lower = drug_name.lower().strip()
-        
-        # Find matching drug
-        matched_drug = None
-        for db_drug in DRUG_INTERACTIONS.keys():
-            if db_drug.lower() in drug_lower or drug_lower in db_drug.lower():
-                matched_drug = db_drug
-                break
-        
-        if not matched_drug:
-            return None, f"Interaction data not available for '{drug_name}'"
-        
-        interactions = DRUG_INTERACTIONS[matched_drug]
-        
-        return {
-            'drug': matched_drug,
-            'major': interactions.get('major', {}),
-            'moderate': interactions.get('moderate', {})
-        }, None
-        
-    except Exception as e:
-        return None, f"Error fetching interactions: {str(e)}"
+    # Dynamic fallback for 'all' interactions
+    return {
+        'drug': drug_name,
+        'major': {},
+        'moderate': {},
+        'disclaimer': "Search for specific drug pairs to check interactions."
+    }, None
 
 
 # ========== TESTING ==========

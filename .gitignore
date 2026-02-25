@@ -21,3 +21,10 @@ htmlcov/
 .idea/
 .vscode/
 *.iml
+
+# Auto-generated ignores
+full database.xml
+*.pt
+debug_*.txt
+*.tsv
+*.csv

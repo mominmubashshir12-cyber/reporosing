@@ -546,47 +546,132 @@ def compare_drugs(
         return None, f"Comparison error: {str(e)}"
 
 
+def _load_knowledge_graph():
+    """
+    Load knowledge graph triples for path-based reasoning.
+    
+    Returns:
+        pandas.DataFrame with columns: head, relation, tail
+    """
+    base_dir = _get_base_dir()
+    triples_path = base_dir / 'data' / 'drug_disease_triples.tsv'
+    
+    if not triples_path.exists():
+        return None
+    
+    triples_df = pd.read_csv(triples_path, sep='\t', header=None, names=['head', 'relation', 'tail'])
+    return triples_df
+
+
+def find_paths_bfs(drug: str, disease: str, max_hops: int = 3, max_paths: int = 5):
+    """
+    Find multi-hop paths connecting drug to disease using BFS.
+    
+    Args:
+        drug: Source drug entity
+        disease: Target disease entity
+        max_hops: Maximum path length to search (default: 3)
+        max_paths: Maximum number of paths to return (default: 5)
+    
+    Returns:
+        List of paths, where each path is a list of (entity, relation) tuples
+    """
+    try:
+        triples_df = _load_knowledge_graph()
+        if triples_df is None:
+            return []
+        
+        # Build adjacency list: entity → [(relation, target_entity), ...]
+        graph = {}
+        for _, row in triples_df.iterrows():
+            h, r, t = row['head'], row['relation'], row['tail']
+            if h not in graph:
+                graph[h] = []
+            graph[h].append((r, t))
+            
+            # Add reverse edges for bidirectional search
+            if t not in graph:
+                graph[t] = []
+            graph[t].append((f"[inverse] {r}", h))
+        
+        # BFS to find paths
+        paths_found = []
+        queue = [(drug, [(drug, None)])]  # (current_entity, path)
+        visited = {drug}
+        
+        while queue and len(paths_found) < max_paths:
+            current, path = queue.pop(0)
+            
+            # Check if we reached the disease
+            if current == disease:
+                paths_found.append(path)
+                continue
+            
+            # Don't go beyond max hops
+            if len(path) >= max_hops + 1:
+                continue
+            
+            # Explore neighbors
+            if current in graph:
+                for relation, neighbor in graph[current]:
+                    # Avoid cycles
+                    if neighbor not in [node for node, _ in path]:
+                        new_path = path + [(neighbor, relation)]
+                        queue.append((neighbor, new_path))
+        
+        return paths_found
+    
+    except Exception as e:
+        print(f"Error in BFS path finding: {e}")
+        return []
+
+
 def explain_prediction(
     drug: str,
     disease: str,
     score: float
 ) -> Tuple[Optional[Dict], Optional[str]]:
     """
-    Explain why a drug-disease prediction has its confidence score.
+    Explain drug-disease prediction using REAL PATH-BASED REASONING.
+    
+    This is TRUE explainability for Knowledge Graph Embeddings:
+    - Finds actual multi-hop paths in the knowledge graph
+    - Shows intermediate entities connecting drug to disease
+    - Falls back to embedding similarity if no paths exist
     
     Args:
         drug: Drug name
         disease: Disease name
-        score: The prediction score to explain
+        score: The prediction score
     
     Returns:
         Tuple of (explanation_dict, error_message)
         explanation_dict contains:
-        - 'score_interpretation': What the score means
+        - 'method': 'Path-Based Reasoning' or 'Embedding Similarity'
+        - 'paths': List of supporting paths (if found)
+        - 'path_descriptions': Human-readable path descriptions
         - 'confidence_level': High/Medium/Low
-        - 'similar_approved': List of similar approved drug-disease pairs
-        - 'evidence_strength': Description of evidence
+        - 'explanation': Detailed explanation text
+        - 'similar_approved_drugs': List of similar approved drugs
     """
     try:
-        # Load model and validate
+        # Load model and validate entities
         model, entity_to_id, relation_to_id = load_model()
         repodb = _load_repodb()
         
-        # Use fuzzy matching to find correct entity names
+        # Use fuzzy matching
         matched_drug = _fuzzy_match_entity(drug, entity_to_id)
         matched_disease = _fuzzy_match_entity(disease, entity_to_id)
         
-        # Check if entities exist
         if not matched_drug:
             return None, f"Drug '{drug}' not found in knowledge base"
         if not matched_disease:
             return None, f"Disease '{disease}' not found in knowledge base"
         
-        # Use matched names for the rest of the function
         drug = matched_drug
         disease = matched_disease
         
-        # Determine confidence level
+        # Determine confidence level a confidence level
         if score > 0.7:
             confidence_level = "High"
             interpretation = "Strong evidence for repurposing potential"
@@ -600,7 +685,68 @@ def explain_prediction(
             interpretation = "Weak evidence, exploratory stage only"
             color = "error"
         
-        # Find similar approved drugs for this disease
+        # CORE INNOVATION: Find actual paths in knowledge graph
+        paths = find_paths_bfs(drug, disease, max_hops=3, max_paths=5)
+        
+        explanation_method = None
+        path_descriptions = []
+        detailed_explanation = ""
+        
+        if paths:
+            # PATH-BASED REASONING (Real Explainability)
+            explanation_method = "Path-Based Reasoning"
+            
+            # Convert paths to human-readable descriptions
+            for path in paths:
+                path_str = ""
+                for i, (entity, relation) in enumerate(path):
+                    if i == 0:
+                        path_str += f"**{entity}**"
+                    else:
+                        path_str += f" --[{relation}]--> **{entity}**"
+                path_descriptions.append(path_str)
+            
+            detailed_explanation = f"""
+**Method:** Path-Based Reasoning ✅
+
+Found **{len(paths)} supporting path(s)** in the knowledge graph connecting {drug} to {disease}.
+
+These paths represent actual biological/pharmacological relationships in the knowledge base:
+"""
+            for i, desc in enumerate(path_descriptions, 1):
+                detailed_explanation += f"\n{i}. {desc}"
+            
+            detailed_explanation += f"""
+
+**Interpretation:** The model predicts this association because there are direct or indirect 
+connections in the knowledge graph. These paths suggest plausible mechanisms of action.
+
+**Score ({score:.3f}):** Measures the geometric relationship strength in embedding space, 
+complementing the path-based evidence.
+"""
+        
+        else:
+            # EMBEDDING SIMILARITY FALLBACK (No direct paths)
+            explanation_method = "Embedding Similarity"
+            
+            detailed_explanation = f"""
+**Method:** Embedding Similarity (No Direct Path Found)
+
+**What this means:**
+- No direct knowledge graph path found connecting {drug} to {disease}
+- Prediction is based on **geometric proximity in embedding space**
+- This may represent a **novel prediction** not explicitly in the knowledge base
+
+**Score ({score:.3f}):** 
+- The model learned that {drug} and {disease} have similar embedding vectors
+- This suggests latent semantic similarity (e.g., similar mechanism of action)
+- **This is a hypothesis** that requires experimental validation
+
+**Important:** Embedding-based predictions without supporting paths are more speculative. 
+They may represent truly novel discoveries or artifacts of the training data.
+"""
+        
+        # Find similar approved drugs for context
         similar_approved = []
         disease_matches = repodb[
             (repodb['ind_name'] == disease) & 
@@ -608,42 +754,23 @@ def explain_prediction(
         ]
         
         if len(disease_matches) > 0:
-            similar_approved = disease_matches['drug_name'].head(3).tolist()
+            similar_approved = disease_matches['drug_name'].head(5).tolist()
         
-        # Calculate evidence factors
-        evidence_factors = []
-        
-        # Factor 1: Known association check
+        # Check if this is a known association
         is_known = validate_with_repodb(drug, disease)[0]
-        if is_known:
-            evidence_factors.append("Known Approved Use (RepoDB)")
-        else:
-            evidence_factors.append("Novel Prediction (Not in RepoDB)")
-        
-        # Factor 2: Score strength
-        if score > 0.8:
-            evidence_factors.append("Very High Embedding Similarity")
-        elif score > 0.6:
-            evidence_factors.append("High Embedding Similarity")
-        elif score > 0.4:
-            evidence_factors.append("Moderate Embedding Similarity")
-        else:
-            evidence_factors.append("Low Embedding Similarity")
-        
-        # Factor 3: Similar drugs
-        if similar_approved:
-            evidence_factors.append(f"{len(similar_approved)} Similar Approved Drugs Found")
-        else:
-            evidence_factors.append("No Similar Approved Drugs in Database")
         
         explanation = {
-            'score': score,
+            'method': explanation_method,
+            'paths': paths,
+            'path_descriptions': path_descriptions,
             'confidence_level': confidence_level,
+            'score': score,
             'score_interpretation': interpretation,
             'color': color,
+            'explanation': detailed_explanation,
             'similar_approved_drugs': similar_approved,
-            'evidence_factors': evidence_factors,
-            'recommendation': _get_recommendation(score, is_known)
+            'is_known_association': is_known,
+            'recommendation': _get_recommendation(score, is_known, len(paths) > 0)
         }
         
         return explanation, None
@@ -652,16 +779,20 @@ def explain_prediction(
         return None, f"Error generating explanation: {str(e)}"
 
 
-def _get_recommendation(score: float, is_known: bool) -> str:
-    """Get recommendation based on score and known status."""
+def _get_recommendation(score: float, is_known: bool, has_paths: bool) -> str:
+    """Get recommendation based on score, known status, and path evidence."""
     if is_known:
-        return "This is a known approved use. Literature review recommended for latest findings."
+        return "✅ Known approved use. Literature review recommended for latest findings."
+    elif has_paths and score > 0.7:
+        return "✅ Strong candidate with supporting paths. Recommended for experimental validation."
+    elif has_paths and score > 0.4:
+        return "⚠️ Moderate candidate with paths. Mechanism-of-action analysis recommended."
     elif score > 0.7:
-        return "Strong candidate for experimental validation and clinical trial design."
+        return "🔬 High score but no direct paths. Novel prediction requiring validation."
     elif score > 0.4:
-        return "Moderate candidate. Consider mechanism-of-action analysis before trials."
+        return "🔬 Moderate score, no paths. Additional computational validation recommended."
     else:
-        return "Weak signal. Additional computational validation recommended first."
+        return "⚠️ Low score, weak evidence. Exploratory hypothesis only."
 
 
 def export_to_csv(df: pd.DataFrame) -> bytes:
@@ -706,132 +837,7 @@ def get_disease_list() -> List[str]:
     return sorted(repodb['ind_name'].unique().tolist())
 
 
-# ========== BATCH PROCESSING FUNCTIONS ==========
 
-def batch_predict(
-    drug_list: List[str],
-    top_k: int = 10,
-    progress_callback: Optional[callable] = None
-) -> Tuple[Optional[pd.DataFrame], Optional[str]]:
-    """
-    Perform batch predictions for multiple drugs.
-    
-    Args:
-        drug_list: List of drug names to predict for
-        top_k: Number of disease candidates per drug
-        progress_callback: Optional callback function(current, total) for progress updates
-    
-    Returns:
-        Tuple of (all_results_df, error_message)
-        - all_results_df: Combined DataFrame with 'drug' column added
-        - error_message: Error string if failed, None if successful
-    """
-    try:
-        all_results = []
-        total_drugs = len(drug_list)
-        
-        for idx, drug in enumerate(drug_list):
-            # Get predictions for this drug
-            candidates, error = get_repurposing_candidates(drug, top_k)
-            
-            if not error and candidates is not None:
-                # Add drug column
-                candidates['drug'] = drug
-                all_results.append(candidates)
-            
-            # Call progress callback if provided
-            if progress_callback:
-                progress_callback(idx + 1, total_drugs)
-        
-        if not all_results:
-            return None, "No valid predictions generated for any drugs"
-        
-        # Combine all results
-        combined_df = pd.concat(all_results, ignore_index=True)
-        
-        # Reorder columns to put drug first
-        cols = ['drug'] + [col for col in combined_df.columns if col != 'drug']
-        combined_df = combined_df[cols]
-        
-        return combined_df, None
-        
-    except Exception as e:
-        return None, f"Batch prediction error: {str(e)}"
-
-
-def compare_drugs(
-    drugs: List[str],
-    top_k: int = 10
-) -> Tuple[Optional[Dict], Optional[str]]:
-    """
-    Compare predictions for multiple drugs to find common and unique diseases.
-    
-    Args:
-        drugs: List of drug names to compare (2-5 recommended)
-        top_k: Number of disease candidates per drug
-    
-    Returns:
-        Tuple of (comparison_dict, error_message)
-        comparison_dict contains:
-        - 'results': Dict[drug_name -> DataFrame]
-        - 'common_diseases': Set of diseases predicted for all drugs
-        - 'unique_diseases': Dict[drug_name -> Set of unique diseases]
-        - 'overlap_matrix': DataFrame showing disease overlap counts
-    """
-    try:
-        if len(drugs) < 2:
-            return None, "Need at least 2 drugs to compare"
-        
-        if len(drugs) > 5:
-            return None, "Maximum 5 drugs can be compared at once"
-        
-        results = {}
-        disease_sets = {}
-        
-        # Get predictions for each drug
-        for drug in drugs:
-            candidates, error = get_repurposing_candidates(drug, top_k)
-            if error:
-                return None, f"Error with drug '{drug}': {error}"
-            
-            results[drug] = candidates
-            disease_sets[drug] = set(candidates['disease'].tolist())
-        
-        # Find common diseases (in all drugs)
-        common_diseases = set.intersection(*disease_sets.values())
-        
-        # Find unique diseases for each drug
-        unique_diseases = {}
-        for drug, diseases in disease_sets.items():
-            other_diseases = set()
-            for other_drug, other_set in disease_sets.items():
-                if other_drug != drug:
-                    other_diseases.update(other_set)
-            unique_diseases[drug] = diseases - other_diseases
-        
-        # Create overlap matrix
-        overlap_matrix = pd.DataFrame(
-            index=drugs,
-            columns=drugs,
-            dtype=int
-        )
-        for drug1 in drugs:
-            for drug2 in drugs:
-                overlap = len(disease_sets[drug1] & disease_sets[drug2])
-                overlap_matrix.loc[drug1, drug2] = overlap
-        
-        comparison = {
-            'results': results,
-            'common_diseases': common_diseases,
-            'unique_diseases': unique_diseases,
-            'overlap_matrix': overlap_matrix,
-            'disease_sets': disease_sets
-        }
-        
-        return comparison, None
-        
-    except Exception as e:
-        return None, f"Comparison error: {str(e)}"
 
 
 # ========== EXAMPLE USAGE ==========
