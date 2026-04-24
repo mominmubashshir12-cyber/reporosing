@@ -376,7 +376,6 @@ def main():
                 )
             with col_exp2:
                 from model.predict import export_to_excel
-                export_to_excel(candidates, sheet_name=f"{drug_input} Predictions")
             st.markdown(f"### Top {top_k} Repurposing Candidates for {drug_input}")
         
             col_d1, col_d2 = st.columns(2)
@@ -399,9 +398,9 @@ def main():
             # --- NEW RESULTS LOOP WITH TABS ---
             ui = load_ui_utils()
             ui['render_result_styles']()
-            for idx, row in candidates.iterrows():
-                disease_name = row['disease']
-                score = row['normalized_score'] # Use normalized_score as score
+            for idx, row in enumerate(candidates.itertuples(index=False)):
+                disease_name = row.disease
+                score = row.normalized_score # Use normalized_score as score
                 rank = idx + 1
             
                 # Container for the Result Card
@@ -763,8 +762,8 @@ def main():
             )
         
             # Add disease nodes
-            for idx, row in candidates.iterrows():
-                score = row['normalized_score']
+            for idx, row in enumerate(candidates.itertuples(index=False)):
+                score = row.normalized_score
             
                 # Determine Color
                 if color_theme == "Heatmap (Red-Green)":
@@ -783,18 +782,18 @@ def main():
             
                 # Add disease node
                 net.add_node(
-                    row['disease'],
+                    row.disease,
                     color=node_color,
                     size=float(size),
-                    title=f"{row['disease']}\nConfidence: {score:.1%}",
-                    label=(row['disease'][:20] + '...') if show_labels and len(row['disease']) > 20 else (row['disease'] if show_labels else None),
+                    title=f"{row.disease}\nConfidence: {score:.1%}",
+                    label=(row.disease[:20] + '...') if show_labels and len(row.disease) > 20 else (row.disease if show_labels else None),
                     font={"size": 14, "color": "white", "face": "Inter", "strokeWidth": 1, "strokeColor": "#000"}
                 )
             
                 # Add edge
                 net.add_edge(
                     drug_input,
-                    row['disease'],
+                    row.disease,
                     title=f"Score: {score:.1%}",
                     width=float(edge_width),
                     color={'color': '#ffffff44', 'highlight': '#00d4aa'}

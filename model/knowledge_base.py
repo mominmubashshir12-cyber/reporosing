@@ -47,8 +47,8 @@ class KnowledgeBase:
             logger.info(f"Saved fact: {drug} -> {disease}")
             return True
             
-        except Exception:
-            logger.error("Error saving fact")
+        except Exception as e:
+            logger.error(f"Error saving fact: {e}")
             return False
 
     def get_facts(self) -> pd.DataFrame:

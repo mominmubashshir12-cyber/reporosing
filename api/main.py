@@ -3,6 +3,7 @@ import os
 
 # Add parent directory to sys.path to import 'model'
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from config import logger
 
 # 🚨 CRITICAL FIXES FOR TORCH/WINDOWS HANGS 🚨
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
@@ -25,7 +26,7 @@ try:
     from model.drug_interactions import get_all_interactions
     MODEL_LOADED = True
 except ImportError as e:
-    print(f"Failed to load model modules: {e}")
+    logger.error(f"Failed to load model modules: {e}")
     MODEL_LOADED = False
 
 app = FastAPI(

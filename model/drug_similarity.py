@@ -1,5 +1,6 @@
 import sys
 import os
+from config import logger
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from config import DATA_DIR, COL_DRUG_NAME, COL_SMILES
@@ -29,7 +30,7 @@ class DrugSimilarityModel:
     def load_data(self):
         """Load drug data and fingerprints (cached if available)."""
         if not self.data_path.exists():
-            print("⚠️ Drug structure data not found. Please run fetch_structures.py first.")
+            logger.info("⚠️ Drug structure data not found. Please run fetch_structures.py first.")
             return False
 
         # Load CSV
@@ -44,10 +45,10 @@ class DrugSimilarityModel:
                     cache_data = pickle.load(f)
                     self.fingerprints = cache_data['fingerprints']
                     self.indices = cache_data['indices']
-                print(f"✅ Loaded {len(self.fingerprints)} fingerprints from cache")
+                logger.info(f"✅ Loaded {len(self.fingerprints)} fingerprints from cache")
                 return True
             except Exception as e:
-                print(f"⚠️ Failed to load cache: {e}")
+                logger.info(f"⚠️ Failed to load cache: {e}")
         
         # Recompute if cache missing or failed
         self.compute_fingerprints()
@@ -55,7 +56,7 @@ class DrugSimilarityModel:
 
     def compute_fingerprints(self):
         """Generate Morgan fingerprints for all drugs."""
-        print("🧪 Computing fingerprints...")
+        logger.info("🧪 Computing fingerprints...")
         fingerprints = []
         indices = []
         
@@ -80,7 +81,7 @@ class DrugSimilarityModel:
                 'fingerprints': fingerprints,
                 'indices': indices
             }, f)
-        print(f"💾 Cached {len(fingerprints)} fingerprints")
+        logger.info(f"💾 Cached {len(fingerprints)} fingerprints")
 
     def find_similar(self, query_smiles: str, top_k: int = 5) -> List[Dict]:
         """Find similar drugs for a given SMILES string."""

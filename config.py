@@ -44,3 +44,32 @@ NCBI_API_KEY = os.getenv("NCBI_API_KEY", "")
 COL_DRUG_NAME = 'drug_name'
 COL_DISEASE_NAME = 'ind_name'
 COL_SMILES = 'smiles'
+
+import logging
+import random
+import numpy as np
+
+
+# --- Logging Configuration ---
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S'
+)
+logger = logging.getLogger("DrugRepurAI")
+
+# --- Reproducibility Setup ---
+def set_global_seeds(seed: int = 42) -> None:
+    """
+    Set random seeds across Python, NumPy, and PyTorch for reproducibility.
+    """
+    import random
+    import numpy as np
+    import torch
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+set_global_seeds(RANDOM_SEED)

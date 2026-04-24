@@ -6,6 +6,10 @@ Fetches scientific literature from NCBI PubMed using Biopython
 from Bio import Entrez
 from typing import List, Dict, Optional, Tuple
 import time
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from config import logger
 
 # Set email as required by NCBI
 Entrez.email = "drug.repurposing.ai@example.com"
@@ -112,14 +116,14 @@ def _parse_medline(text: str) -> List[Dict]:
     return papers
 
 if __name__ == "__main__":
-    print("Testing PubMed Search...")
+    logger.info("Testing PubMed Search...")
     results, error = search_pubmed("Metformin", "Diabetes")
     
     if error:
-        print(f"Error: {error}")
+        logger.info(f"Error: {error}")
     else:
-        print(f"Found {len(results)} papers:")
+        logger.info(f"Found {len(results)} papers:")
         for p in results:
-            print(f"- {p['title']} ({p['year']})")
-            print(f"  {p['url']}")
-            print("---")
+            logger.info(f"- {p['title']} ({p['year']})")
+            logger.info(f"  {p['url']}")
+            logger.info("---")

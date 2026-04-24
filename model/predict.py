@@ -25,7 +25,7 @@ import sys
 import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from config import MODEL_DIR, DATA_DIR, TRAINED_MODEL_DIR, COL_DRUG_NAME, COL_DISEASE_NAME
+from config import MODEL_DIR, DATA_DIR, TRAINED_MODEL_DIR, COL_DRUG_NAME, COL_DISEASE_NAME, logger
 
 warnings.filterwarnings("ignore")
 
@@ -66,7 +66,7 @@ def load_model() -> Tuple[object, Dict[str, int], Dict[str, int]]:
     if _MODEL is not None:
         return _MODEL, _ENTITY_TO_ID, _RELATION_TO_ID
     
-    print("Loading model and mappings...")
+    logger.info("Loading model and mappings...")
     
     
     # Load entity mappings
@@ -99,7 +99,7 @@ def load_model() -> Tuple[object, Dict[str, int], Dict[str, int]]:
     except Exception as e:
         raise Exception(f"Failed to load model: {e}")
     
-    print(f"Loaded model with {len(_ENTITY_TO_ID)} entities, {len(_RELATION_TO_ID)} relations")
+    logger.info(f"Loaded model with {len(_ENTITY_TO_ID)} entities, {len(_RELATION_TO_ID)} relations")
     
     return _MODEL, _ENTITY_TO_ID, _RELATION_TO_ID
 
@@ -174,7 +174,7 @@ def get_repurposing_candidates(
                     drug_name = matched
                 if matched:
                     drug_name = matched
-                    print(f"Using fuzzy match: '{original_drug_name}' -> '{drug_name}'")
+                    logger.info(f"Using fuzzy match: '{original_drug_name}' -> '{drug_name}'")
                 else:
                     return None, f"Drug '{original_drug_name}' not found in knowledge graph. No close matches."
             else:
@@ -323,7 +323,7 @@ def get_disease_drugs(
                     disease_name = matched
                 if matched:
                     disease_name = matched
-                    print(f"Using fuzzy match: '{original_disease_name}' -> '{disease_name}'")
+                    logger.info(f"Using fuzzy match: '{original_disease_name}' -> '{disease_name}'")
                 else:
                     return None, f"Disease '{original_disease_name}' not found. No close matches."
             else:
@@ -625,7 +625,7 @@ def find_paths_bfs(drug: str, disease: str, max_hops: int = 3, max_paths: int = 
         return paths_found
     
     except Exception as e:
-        print(f"Error in BFS path finding: {e}")
+        logger.info(f"Error in BFS path finding: {e}")
         raise  # FIXED: Do not swallow errors
 
 
@@ -778,8 +778,8 @@ They may represent truly novel discoveries or artifacts of the training data.
         
         return explanation, None
         
-    except Exception:
-        raise  # FIXED: Do not swallow errors
+    except Exception as e:
+        return None, f"Error generating explanation: {str(e)}"
 
 
 def _get_recommendation(score: float, is_known: bool, has_paths: bool) -> str:
@@ -846,56 +846,56 @@ def get_disease_list() -> List[str]:
 # ========== EXAMPLE USAGE ==========
 
 if __name__ == "__main__":
-    print("=" * 70)
-    print("🧬 Drug Repurposing Prediction Module - Examples")
-    print("=" * 70)
-    print()
+    logger.info("=" * 70)
+    logger.info("🧬 Drug Repurposing Prediction Module - Examples")
+    logger.info("=" * 70)
+    logger.info("")
     
     # Example 1: Get repurposing candidates
-    print("Example 1: Repurposing candidates for Metformin")
-    print("-" * 70)
+    logger.info("Example 1: Repurposing candidates for Metformin")
+    logger.info("-" * 70)
     candidates, error = get_repurposing_candidates("Metformin", top_k=5)
     if error:
-        print(f"Error: {error}")
+        logger.info(f"Error: {error}")
     else:
-        print(candidates.to_string(index=False))
-    print()
+        logger.info(candidates.to_string(index=False))
+    logger.info("")
     
     # Example 2: Fuzzy matching
-    print("Example 2: Fuzzy matching (typo: 'Asprin')")
-    print("-" * 70)
+    logger.info("Example 2: Fuzzy matching (typo: 'Asprin')")
+    logger.info("-" * 70)
     candidates, error = get_repurposing_candidates("Asprin", top_k=3, use_fuzzy=True)
     if error:
-        print(f"Error: {error}")
+        logger.info(f"Error: {error}")
     else:
-        print(candidates.to_string(index=False))
-    print()
+        logger.info(candidates.to_string(index=False))
+    logger.info("")
     
     # Example 3: Reverse lookup
-    print("Example 3: Drugs for 'Type 2 Diabetes'")
-    print("-" * 70)
+    logger.info("Example 3: Drugs for 'Type 2 Diabetes'")
+    logger.info("-" * 70)
     drugs, error = get_disease_drugs("Type 2 Diabetes", top_k=5)
     if error:
-        print(f"Error: {error}")
+        logger.info(f"Error: {error}")
     else:
-        print(drugs.to_string(index=False))
-    print()
+        logger.info(drugs.to_string(index=False))
+    logger.info("")
     
     # Example 4: Validation
-    print("Example 4: Validate Metformin → Type 2 Diabetes")
-    print("-" * 70)
+    logger.info("Example 4: Validate Metformin → Type 2 Diabetes")
+    logger.info("-" * 70)
     is_known, message = validate_with_repodb("Metformin", "Type 2 Diabetes")
-    print(message)
-    print()
+    logger.info(message)
+    logger.info("")
     
     # Example 5: Drug targets
-    print("Example 5: Get targets for Metformin")
-    print("-" * 70)
+    logger.info("Example 5: Get targets for Metformin")
+    logger.info("-" * 70)
     targets, error = get_drug_targets("Metformin")
     if error:
-        print(f"Error: {error}")
+        logger.info(f"Error: {error}")
     else:
-        print(f"Targets: {', '.join(targets)}")
-    print()
+        logger.info(f"Targets: {', '.join(targets)}")
+    logger.info("")
     
-    print("=" * 70)
+    logger.info("=" * 70)

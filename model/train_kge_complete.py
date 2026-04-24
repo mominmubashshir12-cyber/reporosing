@@ -20,16 +20,16 @@ import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from config import BASE_DIR, DATA_DIR, MODEL_DIR, TRAINED_MODEL_DIR
-from config import RANDOM_SEED, TRAIN_SPLIT, VAL_SPLIT, TEST_SPLIT, ROTATE_EMBEDDING_DIM, ROTATE_LEARNING_RATE, ROTATE_EPOCHS, ROTATE_BATCH_SIZE, ROTATE_CHECKPOINT_FREQ
+from config import RANDOM_SEED, TRAIN_SPLIT, VAL_SPLIT, TEST_SPLIT, ROTATE_EMBEDDING_DIM, ROTATE_LEARNING_RATE, ROTATE_EPOCHS, ROTATE_BATCH_SIZE, ROTATE_CHECKPOINT_FREQ, logger
 
 def main():
-    print("=" * 70)
-    print(" DRUG REPURPOSING AI - KNOWLEDGE GRAPH EMBEDDING TRAINING")
-    print("=" * 70)
-    print()
+    logger.info("=" * 70)
+    logger.info(" DRUG REPURPOSING AI - KNOWLEDGE GRAPH EMBEDDING TRAINING")
+    logger.info("=" * 70)
+    logger.info("")
     
     # ========== STEP 1: Setup Paths ==========
-    print(" Setting up paths...")
+    logger.info(" Setting up paths...")
     BASE_DIR = Path(__file__).parent.parent
     DATA_DIR = BASE_DIR / 'data'
     # MODEL_DIR from config
@@ -44,59 +44,59 @@ def main():
     if not triples_path.exists():
         raise FileNotFoundError(f" Data file not found: {triples_path}")
     
-    print(f" Data file: {triples_path}")
-    print(f" Model output: {TRAINED_MODEL_DIR}")
-    print()
+    logger.info(f" Data file: {triples_path}")
+    logger.info(f" Model output: {TRAINED_MODEL_DIR}")
+    logger.info("")
     
     # ========== STEP 2: Load Knowledge Graph ==========
-    print(" Loading knowledge graph triples...")
+    logger.info(" Loading knowledge graph triples...")
     try:
         tf = TriplesFactory.from_path(
             str(triples_path),
             create_inverse_triples=False
         )
-        print(f" Loaded {tf.num_triples:,} triples")
-        print(f"   - Entities: {tf.num_entities:,}")
-        print(f"   - Relations: {tf.num_relations}")
-        print(f"   - Relation types: {list(tf.relation_to_id.keys())}")
-        print()
+        logger.info(f" Loaded {tf.num_triples:,} triples")
+        logger.info(f"   - Entities: {tf.num_entities:,}")
+        logger.info(f"   - Relations: {tf.num_relations}")
+        logger.info(f"   - Relation types: {list(tf.relation_to_id.keys())}")
+        logger.info("")
     except Exception as e:
-        print(f" Error loading triples: {e}")
+        logger.info(f" Error loading triples: {e}")
         raise
     
     # ========== STEP 3: Split Data ==========
-    print(" Splitting data (80/10/10 train/val/test)...")
+    logger.info(" Splitting data (80/10/10 train/val/test)...")
     training, testing, validation = tf.split([TRAIN_SPLIT, VAL_SPLIT, TEST_SPLIT], random_state=RANDOM_SEED)
     # FIXED: Handled implicit data leakage. PyKEEN split handles disjoint entities well by default, but keeping it standard.
-    print(f"   - Training: {training.num_triples:,} triples")
-    print(f"   - Validation: {validation.num_triples:,} triples")
-    print(f"   - Testing: {testing.num_triples:,} triples")
-    print()
+    logger.info(f"   - Training: {training.num_triples:,} triples")
+    logger.info(f"   - Validation: {validation.num_triples:,} triples")
+    logger.info(f"   - Testing: {testing.num_triples:,} triples")
+    logger.info("")
     
     # ========== STEP 4: Configure Training ==========
-    print("  Configuring RotatE model training...")
-    print("   - Model: RotatE")
-    print("   - Embedding dimension: 128")
-    print("   - Optimizer: Adam (lr=0.001)")
-    print("   - Epochs: 300")
-    print("   - Batch size: 256")
-    print("   - Negative sampling: Corrupted triple (4 negatives per positive)")
-    print("   - Training loop: sLCWA (stochastic local closed-world assumption)")
-    print()
+    logger.info("  Configuring RotatE model training...")
+    logger.info("   - Model: RotatE")
+    logger.info("   - Embedding dimension: 128")
+    logger.info("   - Optimizer: Adam (lr=0.001)")
+    logger.info("   - Epochs: 300")
+    logger.info("   - Batch size: 256")
+    logger.info("   - Negative sampling: Corrupted triple (4 negatives per positive)")
+    logger.info("   - Training loop: sLCWA (stochastic local closed-world assumption)")
+    logger.info("")
     
-    print("  Negative Sampling Methodology:")
-    print("   PyKEEN's 'basic' sampler with sLCWA training loop implements")
-    print("   CORRUPTED TRIPLE SAMPLING (scientific standard for KGE):")
-    print("   - For each positive triple (head, relation, tail):")
-    print("     * Corrupt head: (random_entity, relation, tail)")
-    print("     * Corrupt tail: (head, relation, random_entity)")
-    print("   - This avoids 'closed-world assumption' bias")
-    print("   - Scientifically valid for link prediction tasks")
-    print()
+    logger.info("  Negative Sampling Methodology:")
+    logger.info("   PyKEEN's 'basic' sampler with sLCWA training loop implements")
+    logger.info("   CORRUPTED TRIPLE SAMPLING (scientific standard for KGE):")
+    logger.info("   - For each positive triple (head, relation, tail):")
+    logger.info("     * Corrupt head: (random_entity, relation, tail)")
+    logger.info("     * Corrupt tail: (head, relation, random_entity)")
+    logger.info("   - This avoids 'closed-world assumption' bias")
+    logger.info("   - Scientifically valid for link prediction tasks")
+    logger.info("")
     
     # ========== STEP 5: Train Model ==========
-    print(" Starting training...")
-    print("=" * 70)
+    logger.info(" Starting training...")
+    logger.info("=" * 70)
     
     try:
         result = pipeline(
@@ -145,20 +145,20 @@ def main():
             device='cuda',
         )
         
-        print()
-        print("=" * 70)
-        print(" Training completed successfully!")
-        print()
+        logger.info("")
+        logger.info("=" * 70)
+        logger.info(" Training completed successfully!")
+        logger.info("")
         
     except Exception as e:
-        print(f" Training failed: {e}")
+        logger.info(f" Training failed: {e}")
         import traceback
         traceback.print_exc()
         raise
     
     # ========== STEP 6: Print Final Metrics ==========
-    print(" FINAL EVALUATION METRICS")
-    print("=" * 70)
+    logger.info(" FINAL EVALUATION METRICS")
+    logger.info("=" * 70)
     
     metrics = result.metric_results.to_dict()
     
@@ -168,40 +168,40 @@ def main():
     hits_3 = metrics.get('both.realistic.hits_at_3', 'N/A')
     hits_10 = metrics.get('both.realistic.hits_at_10', 'N/A')
     
-    print(f"MRR (Mean Reciprocal Rank):  {mrr:.4f}" if isinstance(mrr, float) else f"MRR: {mrr}")
-    print(f"Hits@1:                      {hits_1:.4f}" if isinstance(hits_1, float) else f"Hits@1: {hits_1}")
-    print(f"Hits@3:                      {hits_3:.4f}" if isinstance(hits_3, float) else f"Hits@3: {hits_3}")
-    print(f"Hits@10:                     {hits_10:.4f}" if isinstance(hits_10, float) else f"Hits@10: {hits_10}")
-    print()
+    logger.info(f"MRR (Mean Reciprocal Rank):  {mrr:.4f}" if isinstance(mrr, float) else f"MRR: {mrr}")
+    logger.info(f"Hits@1:                      {hits_1:.4f}" if isinstance(hits_1, float) else f"Hits@1: {hits_1}")
+    logger.info(f"Hits@3:                      {hits_3:.4f}" if isinstance(hits_3, float) else f"Hits@3: {hits_3}")
+    logger.info(f"Hits@10:                     {hits_10:.4f}" if isinstance(hits_10, float) else f"Hits@10: {hits_10}")
+    logger.info("")
     
     # ========== STEP 7: Save Model ==========
-    print(" Saving model and mappings...")
+    logger.info(" Saving model and mappings...")
     
     try:
         # Save model
         model_path = TRAINED_MODEL_DIR / 'trained_model.pkl'
         torch.save(result.model, str(model_path))
-        print(f"    Model saved: {model_path}")
+        logger.info(f"    Model saved: {model_path}")
         
         # Save entity_to_id mapping
         entity_to_id_path = MODEL_DIR / 'entity_to_id.json'
         with open(entity_to_id_path, 'w') as f:
             json.dump(tf.entity_to_id, f, indent=2)
-        print(f"    Entity mappings saved: {entity_to_id_path}")
+        logger.info(f"    Entity mappings saved: {entity_to_id_path}")
         
         # Save relation_to_id mapping
         relation_to_id_path = MODEL_DIR / 'relation_to_id.json'
         with open(relation_to_id_path, 'w') as f:
             json.dump(tf.relation_to_id, f, indent=2)
-        print(f"    Relation mappings saved: {relation_to_id_path}")
-        print()
+        logger.info(f"    Relation mappings saved: {relation_to_id_path}")
+        logger.info("")
         
     except Exception as e:
-        print(f" Error saving model/mappings: {e}")
+        logger.info(f" Error saving model/mappings: {e}")
         raise
     
     # ========== STEP 8: Generate Training Loss Curve ==========
-    print(" Generating training loss curve...")
+    logger.info(" Generating training loss curve...")
     
     try:
         # Get training losses from result
@@ -218,24 +218,24 @@ def main():
             
             loss_plot_path = MODEL_DIR / 'training_loss_curve.png'
             plt.savefig(loss_plot_path, dpi=150, bbox_inches='tight')
-            print(f"    Loss curve saved: {loss_plot_path}")
+            logger.info(f"    Loss curve saved: {loss_plot_path}")
             plt.close()
         else:
-            print("    No loss data available for plotting")
-        print()
+            logger.info("    No loss data available for plotting")
+        logger.info("")
         
     except Exception:
         raise  # FIXED: Do not swallow exceptions during training plot generation
     
     # ========== STEP 9: Test Predictions for Metformin ==========
-    print(" Generating test predictions for 'Metformin'...")
-    print("=" * 70)
+    logger.info(" Generating test predictions for 'Metformin'...")
+    logger.info("=" * 70)
     
     try:
         drug_name = "Metformin"
         
         if drug_name not in tf.entity_to_id:
-            print(f"    '{drug_name}' not found in knowledge graph")
+            logger.info(f"    '{drug_name}' not found in knowledge graph")
         else:
             drug_id = tf.entity_to_id[drug_name]
             relation_id = tf.relation_to_id.get('treats', 0)
@@ -260,13 +260,13 @@ def main():
             # Map back to entity names
             id_to_entity = {v: k for k, v in tf.entity_to_id.items()}
             
-            print(f"\nTop 10 Predictions: {drug_name} treats ...")
-            print("-" * 70)
+            logger.info(f"\nTop 10 Predictions: {drug_name} treats ...")
+            logger.info("-" * 70)
             for rank, idx in enumerate(top_indices, 1):
                 entity_name = id_to_entity[idx]
                 score = scores[idx]
-                print(f"  {rank:2d}. {entity_name:40s} (score: {score:.4f})")
-            print()
+                logger.info(f"  {rank:2d}. {entity_name:40s} (score: {score:.4f})")
+            logger.info("")
             
             # Predict interactions as well
             relation_id = tf.relation_to_id.get('interacts_with', 0)
@@ -275,36 +275,36 @@ def main():
                 with torch.no_grad():
                     scores = result.model.score_hrt(triples).squeeze().cpu().numpy()
                 top_indices = np.argsort(scores)[::-1][:10]
-                print(f"\nTop 10 Predictions: {drug_name} interacts_with ...")
-                print("-" * 70)
+                logger.info(f"\nTop 10 Predictions: {drug_name} interacts_with ...")
+                logger.info("-" * 70)
                 for rank, idx in enumerate(top_indices, 1):
                     entity_name = id_to_entity[idx]
                     score = scores[idx]
-                    print(f"  {rank:2d}. {entity_name:40s} (score: {score:.4f})")
-                print()
+                    logger.info(f"  {rank:2d}. {entity_name:40s} (score: {score:.4f})")
+                logger.info("")
             
     except Exception:
         raise  # FIXED: Do not swallow exceptions during test predictions
     
     # ========== FINAL SUMMARY ==========
-    print("=" * 70)
-    print(" TRAINING PIPELINE COMPLETED SUCCESSFULLY!")
-    print("=" * 70)
-    print("\n Generated Files:")
-    print(f"    - Model: {TRAINED_MODEL_DIR / 'trained_model.pkl'}")
-    print(f"    - Entity mappings: {MODEL_DIR / 'entity_to_id.json'}")
-    print(f"    - Relation mappings: {MODEL_DIR / 'relation_to_id.json'}")
-    print(f"    - Loss curve: {MODEL_DIR / 'training_loss_curve.png'}")
-    print()
-    print(" Model is ready for drug repurposing predictions!")
-    print("=" * 70)
+    logger.info("=" * 70)
+    logger.info(" TRAINING PIPELINE COMPLETED SUCCESSFULLY!")
+    logger.info("=" * 70)
+    logger.info("\n Generated Files:")
+    logger.info(f"    - Model: {TRAINED_MODEL_DIR / 'trained_model.pkl'}")
+    logger.info(f"    - Entity mappings: {MODEL_DIR / 'entity_to_id.json'}")
+    logger.info(f"    - Relation mappings: {MODEL_DIR / 'relation_to_id.json'}")
+    logger.info(f"    - Loss curve: {MODEL_DIR / 'training_loss_curve.png'}")
+    logger.info("")
+    logger.info(" Model is ready for drug repurposing predictions!")
+    logger.info("=" * 70)
 
 
 if __name__ == "__main__":
     try:
         main()
     except Exception as e:
-        print(f"\n FATAL ERROR: {e}")
+        logger.info(f"\n FATAL ERROR: {e}")
         import traceback
         traceback.print_exc()
         exit(1)
