@@ -21,7 +21,7 @@ def find_imports(root_dir):
                         elif isinstance(node, ast.ImportFrom):
                             if node.module and (node.module == 'app' or node.module.startswith('app.')):
                                 print(f"file: {path} -> from {node.module} import ...")
-                except Exception as e:
+                except Exception:
                     pass
 
 if __name__ == "__main__":

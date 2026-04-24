@@ -47,15 +47,15 @@ class KnowledgeBase:
             logger.info(f"Saved fact: {drug} -> {disease}")
             return True
             
-        except Exception as e:
-            logger.error(f"Error saving fact: {e}")
+        except Exception:
+            logger.error("Error saving fact")
             return False
 
     def get_facts(self) -> pd.DataFrame:
         """Load all learned facts."""
         try:
             return pd.read_csv(self.file_path, sep='\t')
-        except Exception as e:
+        except Exception:
             # If empty or error, return empty DF
             return pd.DataFrame(columns=["head", "relation", "tail", "source", "verified_date", "confidence"])
 

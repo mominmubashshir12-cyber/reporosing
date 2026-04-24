@@ -19,49 +19,45 @@ class CustomMLPipeline:
         self.feature_columns = []
         self.target_column = None
         
-    def preprocess_data(self, df: pd.DataFrame, target_col: str) -> Tuple[pd.DataFrame, pd.Series]:
-        """Preprocess data: handle missing values, encode targets, scale features."""
-        self.target_column = target_col
+    def preprocess_data_train(self, X_train: pd.DataFrame, X_test: pd.DataFrame, y_train: pd.Series, y_test: pd.Series) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
+        numeric_cols = X_train.select_dtypes(include=[np.number]).columns
+        categorical_cols = X_train.select_dtypes(exclude=[np.number]).columns
         
-        # Separate features and target
-        X = df.drop(columns=[target_col])
-        y = df[target_col]
-        
-        # Identify numeric vs categorical columns
-        numeric_cols = X.select_dtypes(include=[np.number]).columns
-        categorical_cols = X.select_dtypes(exclude=[np.number]).columns
-        
-        # Handle numeric missing values
         if not numeric_cols.empty:
-            X[numeric_cols] = self.imputer.fit_transform(X[numeric_cols])
+            X_train_num = pd.DataFrame(self.imputer.fit_transform(X_train[numeric_cols]), columns=numeric_cols, index=X_train.index)
+            X_test_num = pd.DataFrame(self.imputer.transform(X_test[numeric_cols]), columns=numeric_cols, index=X_test.index)
+            X_train.update(X_train_num)
+            X_test.update(X_test_num)
             
-        # Drop categorical for now (simplification for prototype)
-        # In production, use OneHotEncoder
         if not categorical_cols.empty:
-            print(f"⚠️ Dropping categorical columns: {list(categorical_cols)}")
-            X = X.drop(columns=categorical_cols)
+            X_train = X_train.drop(columns=categorical_cols)
+            X_test = X_test.drop(columns=categorical_cols)
             
-        self.feature_columns = X.columns.tolist()
+        self.feature_columns = X_train.columns.tolist()
             
-        # Scale features
-        X_scaled = pd.DataFrame(self.scaler.fit_transform(X), columns=X.columns)
+        X_train_scaled = pd.DataFrame(self.scaler.fit_transform(X_train), columns=X_train.columns, index=X_train.index)
+        X_test_scaled = pd.DataFrame(self.scaler.transform(X_test), columns=X_test.columns, index=X_test.index)
         
-        # Encode target if categorical
-        if y.dtype == 'object' or y.dtype.name == 'category':
-            y_encoded = self.label_encoder.fit_transform(y)
+        if y_train.dtype == 'object' or y_train.dtype.name == 'category':
+            y_train_encoded = pd.Series(self.label_encoder.fit_transform(y_train), index=y_train.index)
+            y_test_encoded = pd.Series(self.label_encoder.transform(y_test), index=y_test.index)
         else:
-            y_encoded = y
+            y_train_encoded = y_train
+            y_test_encoded = y_test
             
-        return X_scaled, y_encoded
+        return X_train_scaled, X_test_scaled, y_train_encoded, y_test_encoded
 
     def train(self, df: pd.DataFrame, target_col: str, model_type: str = "Random Forest", params: Dict = None) -> Dict[str, Any]:
-        """Train a model and return metrics."""
         try:
-            X, y = self.preprocess_data(df, target_col)
+            self.target_column = target_col
+            X = df.drop(columns=[target_col])
+            y = df[target_col]
             
-            # Split data
+            # SPLIT FIRST to prevent data leakage
             X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
             
+            # THEN PREPROCESS
+            X_train, X_test, y_train, y_test = self.preprocess_data_train(X_train, X_test, y_train, y_test)
             # Initialize model
             if model_type == "Random Forest":
                 n_estimators = params.get('n_estimators', 100) if params else 100
@@ -81,7 +77,7 @@ class CustomMLPipeline:
             y_pred = self.model.predict(X_test)
             try:
                 y_prob = self.model.predict_proba(X_test)[:, 1]
-            except:
+            except Exception:
                 y_prob = None
                 
             # Metrics
@@ -97,8 +93,8 @@ class CustomMLPipeline:
                 
             return {'metrics': metrics, 'status': 'success'}
             
-        except Exception as e:
-            return {'error': str(e), 'status': 'failed'}
+        except Exception:
+            raise  # FIXED: Do not swallow exceptions
 
     def save_model(self, filepath: str):
         """Save the trained pipeline."""

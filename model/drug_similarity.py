@@ -63,7 +63,7 @@ class DrugSimilarityModel:
                     fp = AllChem.GetMorganFingerprintAsBitVect(mol, 2, nBits=2048)
                     fingerprints.append(fp)
                     indices.append(idx)
-            except:
+            except Exception:
                 continue
                 
         self.fingerprints = fingerprints
@@ -89,7 +89,7 @@ class DrugSimilarityModel:
             if not mol:
                 return []
             query_fp = AllChem.GetMorganFingerprintAsBitVect(mol, 2, nBits=2048)
-        except:
+        except Exception:
             return []
             
         # Calculate similarities
@@ -129,7 +129,7 @@ class DrugSimilarityModel:
             img.save(buffered, format="PNG")
             img_str = base64.b64encode(buffered.getvalue()).decode()
             return f"data:image/png;base64,{img_str}"
-        except:
+        except Exception:
             return None
 
     def resolve_drug_name(self, query: str) -> Tuple[Optional[str], Optional[str]]:

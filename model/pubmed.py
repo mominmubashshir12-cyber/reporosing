@@ -67,7 +67,6 @@ def _parse_medline(text: str) -> List[Dict]:
     Simple parser for Medline text format.
     """
     papers = []
-    current_paper = {}
     
     # Split by double newline which usually separates records
     records = text.strip().split('\n\n')
@@ -98,7 +97,7 @@ def _parse_medline(text: str) -> List[Dict]:
                 # Extract year from Date of Publication
                 try:
                     paper['year'] = line.replace('DP  - ', '').strip().split(' ')[0]
-                except:
+                except Exception:
                     pass
         
         if paper['pmid']:

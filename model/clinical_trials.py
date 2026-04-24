@@ -83,7 +83,7 @@ def search_clinical_trials(
 
         return trials, None
         
-    except Exception as e:
+    except Exception:
         # Fallback to broad search on API failure
         broad_results = search_broad_clinical_trials(drug, disease, max_results)
         return broad_results, None
@@ -114,7 +114,7 @@ def search_broad_clinical_trials(drug: str, disease: str, max_results: int = 5) 
                     'study_type': "Interventional",
                     'url': r.get('href', '#')
                 })
-    except Exception as e:
+    except Exception:
         pass
         
     return trials

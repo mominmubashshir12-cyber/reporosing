@@ -583,8 +583,8 @@ def find_paths_bfs(drug: str, disease: str, max_hops: int = 3, max_paths: int = 
         
         # Build adjacency list: entity → [(relation, target_entity), ...]
         graph = {}
-        for _, row in triples_df.iterrows():
-            h, r, t = row['head'], row['relation'], row['tail']
+        for row in triples_df.itertuples(index=False):
+            h, r, t = row.head, row.relation, row.tail
             if h not in graph:
                 graph[h] = []
             graph[h].append((r, t))
@@ -597,7 +597,7 @@ def find_paths_bfs(drug: str, disease: str, max_hops: int = 3, max_paths: int = 
         # BFS to find paths
         paths_found = []
         queue = [(drug, [(drug, None)])]  # (current_entity, path)
-        visited = {drug}
+
         
         while queue and len(paths_found) < max_paths:
             current, path = queue.pop(0)
@@ -623,7 +623,7 @@ def find_paths_bfs(drug: str, disease: str, max_hops: int = 3, max_paths: int = 
     
     except Exception as e:
         print(f"Error in BFS path finding: {e}")
-        return []
+        raise  # FIXED: Do not swallow errors
 
 
 def explain_prediction(
@@ -775,8 +775,8 @@ They may represent truly novel discoveries or artifacts of the training data.
         
         return explanation, None
         
-    except Exception as e:
-        return None, f"Error generating explanation: {str(e)}"
+    except Exception:
+        raise  # FIXED: Do not swallow errors
 
 
 def _get_recommendation(score: float, is_known: bool, has_paths: bool) -> str:

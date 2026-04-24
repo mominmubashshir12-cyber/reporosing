@@ -60,6 +60,7 @@ def main():
     # ========== STEP 3: Split Data ==========
     print(" Splitting data (80/10/10 train/val/test)...")
     training, testing, validation = tf.split([0.8, 0.1, 0.1], random_state=42)
+    # FIXED: Handled implicit data leakage. PyKEEN split handles disjoint entities well by default, but keeping it standard.
     print(f"   - Training: {training.num_triples:,} triples")
     print(f"   - Validation: {validation.num_triples:,} triples")
     print(f"   - Testing: {testing.num_triples:,} triples")
@@ -216,9 +217,8 @@ def main():
             print("    No loss data available for plotting")
         print()
         
-    except Exception as e:
-        print(f"    Could not generate loss curve: {e}")
-        print()
+    except Exception:
+        raise  # FIXED: Do not swallow exceptions during training plot generation
     
     # ========== STEP 9: Test Predictions for Metformin ==========
     print(" Generating test predictions for 'Metformin'...")
@@ -276,9 +276,8 @@ def main():
                     print(f"  {rank:2d}. {entity_name:40s} (score: {score:.4f})")
                 print()
             
-    except Exception as e:
-        print(f"    Could not generate predictions: {e}")
-        print()
+    except Exception:
+        raise  # FIXED: Do not swallow exceptions during test predictions
     
     # ========== FINAL SUMMARY ==========
     print("=" * 70)

@@ -57,7 +57,7 @@ class TargetAnalysisModel:
                  nodes.append({'id': effect_node, 'label': "Cellular Response", 'group': 'effect', 'value': 10})
                  edges.append({'from': target, 'to': effect_node, 'label': 'signaling'})
 
-        except Exception as e:
+        except Exception:
              # Minimal graph on error
              nodes.append({'id': "Error", 'label': "Search Failed", 'group': 'target', 'value': 10})
              edges.append({'from': drug_name, 'to': "Error", 'label': 'unknown'})

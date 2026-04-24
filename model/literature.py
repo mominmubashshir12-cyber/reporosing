@@ -84,7 +84,8 @@ class LiteratureModel:
                     if paper['year'] == 'N/A':
                         try:
                             paper['year'] = content.split(' ')[0]
-                        except: pass
+                        except Exception:
+                            pass
             
             # Format authors
             paper['abstract'] = paper['abstract'].strip()

@@ -275,6 +275,7 @@ def main():
     
         if error:
             st.error(f"{error}")
+            from model.predict import get_drug_list
             st.info(f"Tip: You can search for any of the {len(get_drug_list())} drugs in the database (e.g., Metformin, Sildenafil, or Thalidomide).")
         else:
             # Store in session state
@@ -375,7 +376,7 @@ def main():
                 )
             with col_exp2:
                 from model.predict import export_to_excel
-                excel_data = export_to_excel(candidates, sheet_name=f"{drug_input} Predictions")
+                export_to_excel(candidates, sheet_name=f"{drug_input} Predictions")
             st.markdown(f"### Top {top_k} Repurposing Candidates for {drug_input}")
         
             col_d1, col_d2 = st.columns(2)
@@ -401,7 +402,6 @@ def main():
             for idx, row in candidates.iterrows():
                 disease_name = row['disease']
                 score = row['normalized_score'] # Use normalized_score as score
-                confidence_level = row['confidence'] # Assuming 'confidence' column exists after filtering
                 rank = idx + 1
             
                 # Container for the Result Card
@@ -1089,7 +1089,6 @@ def main():
             # Get icons
             internal_icon = ui['get_svg_icon']('database', '#00F2C2', 20)
             external_icon = ui['get_svg_icon']('microscope', '#7B61FF', 20)
-            star_icon = ui['get_svg_icon']('star', '#FF9F43', 16)
             book_icon = ui['get_svg_icon']('book', '#A0A0B0', 16)
             link_icon = ui['get_svg_icon']('labs', '#A0A0B0', 16)
             
@@ -1874,7 +1873,7 @@ def main():
                         if 'drug_name' not in df_input.columns:
                             st.error("CSV missing 'drug_name' column!")
                             df_input = pd.DataFrame({'drug_name': []})
-                    except:
+                    except Exception:
                         st.error("Invalid CSV format")
                         df_input = pd.DataFrame({'drug_name': []})
                 else:
@@ -2044,7 +2043,6 @@ def main():
                 
                     # Calculate Jaccard Similarity for the first pair
                     # (Intersection / Union)
-                    sets = [set(comparison['unique_diseases'][d]) for d in compare_drugs_list]
                 
                     # Flatten common to sets for approximate calc (since structure is complex in 'comparison')
                     # Actually, comparison returns 'common_diseases' explicitly
