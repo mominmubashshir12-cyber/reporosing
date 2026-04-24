@@ -1,3 +1,8 @@
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from config import DATA_DIR, COL_DRUG_NAME, COL_SMILES
 import pandas as pd
 import numpy as np
 import pickle
@@ -30,7 +35,7 @@ class DrugSimilarityModel:
         # Load CSV
         self.df = pd.read_csv(self.data_path)
         # Filter out invalid SMILES
-        self.df = self.df.dropna(subset=['smiles'])
+        self.df = self.df.dropna(subset=[COL_SMILES])
         
         # Try loading cached fingerprints
         if self.cache_path.exists():

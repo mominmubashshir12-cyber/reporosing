@@ -1,3 +1,8 @@
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+from config import GOOGLE_API_KEY, GOOGLE_CSE_ID
 import requests
 from bs4 import BeautifulSoup
 import urllib.parse

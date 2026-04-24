@@ -21,6 +21,12 @@ from difflib import get_close_matches
 import warnings
 from io import BytesIO
 
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from config import MODEL_DIR, DATA_DIR, TRAINED_MODEL_DIR, COL_DRUG_NAME, COL_DISEASE_NAME
+
 warnings.filterwarnings("ignore")
 
 
@@ -62,11 +68,9 @@ def load_model() -> Tuple[object, Dict[str, int], Dict[str, int]]:
     
     print("Loading model and mappings...")
     
-    base_dir = _get_base_dir()
-    model_dir = base_dir / 'model'
     
     # Load entity mappings
-    entity_path = model_dir / 'entity_to_id.json'
+    entity_path = MODEL_DIR / 'entity_to_id.json'
     if not entity_path.exists():
         raise FileNotFoundError(f"Entity mappings not found: {entity_path}")
     
@@ -74,7 +78,7 @@ def load_model() -> Tuple[object, Dict[str, int], Dict[str, int]]:
         _ENTITY_TO_ID = json.load(f)
     
     # Load relation mappings
-    relation_path = model_dir / 'relation_to_id.json'
+    relation_path = MODEL_DIR / 'relation_to_id.json'
     if not relation_path.exists():
         raise FileNotFoundError(f"Relation mappings not found: {relation_path}")
     
@@ -85,7 +89,7 @@ def load_model() -> Tuple[object, Dict[str, int], Dict[str, int]]:
     _ID_TO_ENTITY = {v: k for k, v in _ENTITY_TO_ID.items()}
     
     # Load model
-    model_path = model_dir / 'trained_model' / 'trained_model.pkl'
+    model_path = TRAINED_MODEL_DIR / 'trained_model.pkl'
     if not model_path.exists():
         raise FileNotFoundError(f"Trained model not found: {model_path}")
     
@@ -107,14 +111,14 @@ def _load_repodb() -> pd.DataFrame:
     if _REPODB_DATA is not None:
         return _REPODB_DATA
     
-    base_dir = _get_base_dir()
-    repodb_path = base_dir / 'data' / 'repodb_clean.csv'
+
+    repodb_path = DATA_DIR / 'repodb_clean.csv'
     
     if not repodb_path.exists():
         raise FileNotFoundError(f"RepoDB data not found: {repodb_path}")
     
     _REPODB_DATA = pd.read_csv(repodb_path)
-    _ALL_DISEASES = set(_REPODB_DATA['ind_name'].str.strip().tolist())
+    _ALL_DISEASES = set(_REPODB_DATA[COL_DISEASE_NAME].str.strip().tolist())
     
     return _REPODB_DATA
 
@@ -230,7 +234,7 @@ def get_repurposing_candidates(
         
         # Check if associations are known in RepoDB
         known_pairs = set(
-            repodb[repodb['drug_name'] == drug_name]['ind_name'].str.strip().tolist()
+            repodb[repodb[COL_DRUG_NAME] == drug_name]['ind_name'].str.strip().tolist()
         )
         results['known_association'] = results['disease'].isin(known_pairs)
         
@@ -330,7 +334,7 @@ def get_disease_drugs(
         relation_id = relation_to_id.get('treats', list(relation_to_id.values())[0])
         
         # Get all drugs from RepoDB
-        all_drugs = repodb['drug_name'].unique().tolist()
+        all_drugs = repodb[COL_DRUG_NAME].unique().tolist()
         drug_entities = [d for d in all_drugs if d in entity_to_id]
         drug_ids = [entity_to_id[d] for d in drug_entities]
         
@@ -373,7 +377,7 @@ def get_disease_drugs(
         
         # Known associations
         known_drugs = set(
-            repodb[repodb['ind_name'] == disease_name]['drug_name'].tolist()
+            repodb[repodb[COL_DISEASE_NAME] == disease_name]['drug_name'].tolist()
         )
         results['known_association'] = results['drug'].isin(known_drugs)
         
@@ -553,8 +557,7 @@ def _load_knowledge_graph():
     Returns:
         pandas.DataFrame with columns: head, relation, tail
     """
-    base_dir = _get_base_dir()
-    triples_path = base_dir / 'data' / 'drug_disease_triples.tsv'
+    triples_path = DATA_DIR / 'drug_disease_triples.tsv'
     
     if not triples_path.exists():
         return None
@@ -749,7 +752,7 @@ They may represent truly novel discoveries or artifacts of the training data.
         # Find similar approved drugs for context
         similar_approved = []
         disease_matches = repodb[
-            (repodb['ind_name'] == disease) & 
+            (repodb[COL_DISEASE_NAME] == disease) &
             (repodb['label'] == 1)
         ]
         
@@ -828,13 +831,13 @@ def get_entity_list() -> List[str]:
 def get_drug_list() -> List[str]:
     """Get list of all drugs in RepoDB."""
     repodb = _load_repodb()
-    return sorted(repodb['drug_name'].unique().tolist())
+    return sorted(repodb[COL_DRUG_NAME].unique().tolist())
 
 
 def get_disease_list() -> List[str]:
     """Get list of all diseases in RepoDB."""
     repodb = _load_repodb()
-    return sorted(repodb['ind_name'].unique().tolist())
+    return sorted(repodb[COL_DISEASE_NAME].unique().tolist())
 
 
 

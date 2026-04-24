@@ -3,6 +3,11 @@ import numpy as np
 import pickle
 import os
 from sklearn.model_selection import train_test_split
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from config import RANDOM_SEED, RF_N_ESTIMATORS
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
@@ -54,7 +59,7 @@ class CustomMLPipeline:
             y = df[target_col]
             
             # SPLIT FIRST to prevent data leakage
-            X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+            X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=RANDOM_SEED)
             
             # THEN PREPROCESS
             X_train, X_test, y_train, y_test = self.preprocess_data_train(X_train, X_test, y_train, y_test)
@@ -62,11 +67,11 @@ class CustomMLPipeline:
             if model_type == "Random Forest":
                 n_estimators = params.get('n_estimators', 100) if params else 100
                 max_depth = params.get('max_depth', None) if params else None
-                self.model = RandomForestClassifier(n_estimators=n_estimators, max_depth=max_depth, random_state=42)
+                self.model = RandomForestClassifier(n_estimators=n_estimators, max_depth=max_depth, random_state=RANDOM_SEED)
             elif model_type == "Gradient Boosting":
-                 self.model = GradientBoostingClassifier(random_state=42)
+                 self.model = GradientBoostingClassifier(random_state=RANDOM_SEED)
             elif model_type == "Logistic Regression":
-                self.model = LogisticRegression(random_state=42)
+                self.model = LogisticRegression(random_state=RANDOM_SEED)
             else:
                 return {'error': f"Unknown model type: {model_type}"}
                 

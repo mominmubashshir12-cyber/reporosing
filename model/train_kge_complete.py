@@ -15,6 +15,13 @@ from pykeen.pipeline import pipeline
 from pykeen.models import RotatE
 
 
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from config import BASE_DIR, DATA_DIR, MODEL_DIR, TRAINED_MODEL_DIR
+from config import RANDOM_SEED, TRAIN_SPLIT, VAL_SPLIT, TEST_SPLIT, ROTATE_EMBEDDING_DIM, ROTATE_LEARNING_RATE, ROTATE_EPOCHS, ROTATE_BATCH_SIZE, ROTATE_CHECKPOINT_FREQ
+
 def main():
     print("=" * 70)
     print(" DRUG REPURPOSING AI - KNOWLEDGE GRAPH EMBEDDING TRAINING")
@@ -25,8 +32,8 @@ def main():
     print(" Setting up paths...")
     BASE_DIR = Path(__file__).parent.parent
     DATA_DIR = BASE_DIR / 'data'
-    MODEL_DIR = BASE_DIR / 'model'
-    TRAINED_MODEL_DIR = MODEL_DIR / 'trained_model'
+    # MODEL_DIR from config
+    # TRAINED_MODEL_DIR from config
     
     # Create directories
     MODEL_DIR.mkdir(exist_ok=True)
@@ -59,7 +66,7 @@ def main():
     
     # ========== STEP 3: Split Data ==========
     print(" Splitting data (80/10/10 train/val/test)...")
-    training, testing, validation = tf.split([0.8, 0.1, 0.1], random_state=42)
+    training, testing, validation = tf.split([TRAIN_SPLIT, VAL_SPLIT, TEST_SPLIT], random_state=RANDOM_SEED)
     # FIXED: Handled implicit data leakage. PyKEEN split handles disjoint entities well by default, but keeping it standard.
     print(f"   - Training: {training.num_triples:,} triples")
     print(f"   - Validation: {validation.num_triples:,} triples")
@@ -100,12 +107,12 @@ def main():
             # Model configuration
             model='RotatE',
             model_kwargs=dict(
-                embedding_dim=128,
+                embedding_dim=ROTATE_EMBEDDING_DIM,
             ),
             
             # Optimizer configuration
             optimizer='Adam',
-            optimizer_kwargs=dict(lr=0.001),
+            optimizer_kwargs=dict(lr=ROTATE_LEARNING_RATE),
             
             # Training configuration
             # NOTE: sLCWA = stochastic Local Closed World Assumption
@@ -114,11 +121,11 @@ def main():
             # More scientifically valid than random pair sampling
             training_loop='sLCWA',
             training_kwargs=dict(
-                num_epochs=300,
-                batch_size=256,
+                num_epochs=ROTATE_EPOCHS,
+                batch_size=ROTATE_BATCH_SIZE,
                 checkpoint_name='rotate_checkpoint.pt',
                 checkpoint_directory=str(TRAINED_MODEL_DIR),
-                checkpoint_frequency=50,  # Save every 50 epochs
+                checkpoint_frequency=ROTATE_CHECKPOINT_FREQ,  # Save every 50 epochs
             ),
             
             # Negative sampling
@@ -134,7 +141,7 @@ def main():
             evaluator='rankbased',
             evaluation_kwargs=dict(batch_size=64),
             
-            random_seed=42,
+            random_seed=RANDOM_SEED,
             device='cuda',
         )
         
