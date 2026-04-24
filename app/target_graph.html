@@ -282,8 +282,8 @@ function highlightFilter(filter) {
                   
 
                   // parsing and collecting nodes and edges from the python
-                  nodes = new vis.DataSet([{"color": "#00F2C2", "font": {"color": "white"}, "id": "Metformin", "label": "Metformin", "shape": "dot", "title": "", "value": 25}, {"color": "#FF5252", "font": {"color": "white"}, "id": "AHFS", "label": "AHFS", "shape": "dot", "title": "Extracted from Web", "value": 15}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "Effect on AHFS", "label": "Cellular Response", "shape": "dot", "title": "", "value": 10}]);
-                  edges = new vis.DataSet([{"from": "Metformin", "title": "modulates", "to": "AHFS"}, {"from": "AHFS", "title": "signaling", "to": "Effect on AHFS"}]);
+                  nodes = new vis.DataSet([{"color": "#00F2C2", "font": {"color": "white"}, "id": "Metformin", "label": "Metformin", "shape": "dot", "title": "", "value": 25}, {"color": "#FF5252", "font": {"color": "white"}, "id": "Review MoA", "label": "Review MoA", "shape": "dot", "title": "Extracted from Web", "value": 15}, {"color": "#7B61FF", "font": {"color": "white"}, "id": "Effect on Review MoA", "label": "Cellular Response", "shape": "dot", "title": "", "value": 10}]);
+                  edges = new vis.DataSet([{"from": "Metformin", "title": "modulates", "to": "Review MoA"}, {"from": "Review MoA", "title": "signaling", "to": "Effect on Review MoA"}]);
 
                   nodeColors = {};
                   allNodes = nodes.get({ returnType: "Object" });

@@ -22,6 +22,8 @@ def show_embedding_visualization(
     entity_to_id: Dict[str, int],
     drug_list: List[str],
     disease_list: List[str],
+    target_drug: Optional[str] = None,
+    top_candidates: Optional[List[str]] = None,
     n_samples: int = 150
 ):
     """
@@ -33,9 +35,11 @@ def show_embedding_visualization(
     Args:
         model: Trained PyKEEN model with entity embeddings
         entity_to_id: Entity name to ID mapping
-        drug_list: List of drug names to visualize
-        disease_list: List of disease names to visualize
-        n_samples: Number of entities to sample (default: 150)
+        drug_list: List of background drug names to visualize
+        disease_list: List of background disease names to visualize
+        target_drug: The specifically chosen drug to highlight
+        top_candidates: List of top disease predicted for the target drug
+        n_samples: Number of background entities to sample (default: 150)
     """
     
     try:
@@ -49,29 +53,77 @@ def show_embedding_visualization(
             st.warning("⚠️ UMAP not installed. Using t-SNE instead. Install with: `pip install umap-learn`")
         
         # Get embeddings from trained RotatE model
-        # PyKEEN stores entity embeddings in entity_representations[0]
         entity_embeddings = model.entity_representations[0]._embeddings.weight.detach().cpu().numpy()
         
-        # Sample drugs and diseases to avoid overcrowding
-        sampled_drugs = drug_list[:min(n_samples, len(drug_list))]
-        sampled_diseases = disease_list[:min(n_samples, len(disease_list))]
+        # Ensure we always include our target and its candidates
+        target_drug_list = [target_drug] if target_drug and target_drug in entity_to_id else []
+        candidates_list = [d for d in (top_candidates or []) if d in entity_to_id]
         
-        # Get IDs for sampled entities
-        drug_ids = [entity_to_id[d] for d in sampled_drugs if d in entity_to_id]
-        disease_ids = [entity_to_id[d] for d in sampled_diseases if d in entity_to_id]
+        # Sample background drugs and diseases
+        import random
+        random.seed(42) # Deterministic background
         
-        if not drug_ids or not disease_ids:
+        avail_drugs = [d for d in drug_list if d not in target_drug_list]
+        avail_diseases = [d for d in disease_list if d not in candidates_list]
+        
+        sampled_drugs = random.sample(avail_drugs, min(n_samples, len(avail_drugs)))
+        sampled_diseases = random.sample(avail_diseases, min(n_samples, len(avail_diseases)))
+        
+        # Combine lists and filter to ensure they actually exist in mapping
+        final_drugs = [d for d in (target_drug_list + sampled_drugs) if d in entity_to_id]
+        final_diseases = [d for d in (candidates_list + sampled_diseases) if d in entity_to_id]
+        
+        # Get IDs 
+        drug_ids = [entity_to_id[d] for d in final_drugs]
+        disease_ids = [entity_to_id[d] for d in final_diseases]
+        
+        if not drug_ids and not disease_ids:
             st.error("No valid entities found for visualization")
             return
         
         # Extract embeddings
-        drug_embs = entity_embeddings[drug_ids]
-        disease_embs = entity_embeddings[disease_ids]
+        all_embs = []
+        labels = []
+        names = []
+        sizes = []
+        symbols = []
         
-        # Combine for joint dimensionality reduction
-        all_embs = np.vstack([drug_embs, disease_embs])
-        labels = ['Drug'] * len(drug_ids) + ['Disease'] * len(disease_ids)
-        names = sampled_drugs[:len(drug_ids)] + sampled_diseases[:len(disease_ids)]
+        # 1. Target Drug
+        if target_drug_list and target_drug in entity_to_id:
+            all_embs.append(entity_embeddings[entity_to_id[target_drug]])
+            labels.append('Target Drug')
+            names.append(f"⭐ {target_drug}")
+            sizes.append(20)
+            symbols.append('star')
+            
+        # 2. Predicted Diseases
+        for d in candidates_list:
+            if d in entity_to_id:
+                all_embs.append(entity_embeddings[entity_to_id[d]])
+                labels.append('Predicted Target Disease')
+                names.append(f"🎯 {d}")
+                sizes.append(14)
+                symbols.append('diamond')
+            
+        # 3. Background Drugs
+        for d in sampled_drugs:
+            if d in entity_to_id:
+                all_embs.append(entity_embeddings[entity_to_id[d]])
+                labels.append('Other Drug')
+                names.append(d)
+                sizes.append(7)
+                symbols.append('circle')
+            
+        # 4. Background Diseases
+        for d in sampled_diseases:
+            if d in entity_to_id:
+                all_embs.append(entity_embeddings[entity_to_id[d]])
+                labels.append('Other Disease')
+                names.append(d)
+                sizes.append(7)
+                symbols.append('circle')
+            
+        all_embs = np.array(all_embs)
         
         # Reduce to 2D
         st.info(f"📊 Reducing {all_embs.shape[0]} entities from {all_embs.shape[1]}D → 2D...")
@@ -91,7 +143,7 @@ def show_embedding_visualization(
                 n_components=2, 
                 random_state=42, 
                 metric='cosine',
-                perplexity=30
+                perplexity=min(30, all_embs.shape[0] - 1)
             )
         
         coords_2d = reducer.fit_transform(all_embs)
@@ -101,10 +153,14 @@ def show_embedding_visualization(
             x=coords_2d[:, 0], 
             y=coords_2d[:, 1],
             color=labels,
+            symbol=symbols,
+            size=sizes,
             hover_name=names,
             color_discrete_map={
-                'Drug': '#00F2C2',      # Teal for drugs
-                'Disease': '#7C3AED'    # Purple for diseases
+                'Target Drug': '#FFD700',            # Gold 
+                'Predicted Target Disease': '#FF5252', # Red
+                'Other Drug': '#00F2C2',             # Teal 
+                'Other Disease': '#7C3AED'           # Purple 
             },
             title=f'🧬 Drug & Disease Embedding Space ({"UMAP" if use_umap else "t-SNE"} projection)',
             labels={'x': 'Dimension 1', 'y': 'Dimension 2'}
@@ -112,11 +168,8 @@ def show_embedding_visualization(
         
         # Enhance visualization
         fig.update_traces(
-            marker=dict(
-                size=8, 
-                opacity=0.7,
-                line=dict(width=0.5, color='white')
-            ),
+            opacity=0.85,
+            marker=dict(line=dict(width=0.5, color='white')),
             textposition='top center'
         )
         
@@ -151,19 +204,19 @@ def show_embedding_visualization(
         st.plotly_chart(fig, use_container_width=True)
         
         # Explanation
+        drug_display_name = target_drug if target_drug else "the chosen drug"
         st.markdown(f"""
         ### 🎯 What This Shows
         
-        Each point represents a **drug (teal)** or **disease (purple)** in the model's learned **{all_embs.shape[1]}-dimensional embedding space**, 
-        projected to 2D for visualization.
+        This projection visualizes the model's learned **{all_embs.shape[1]}-dimensional spatial relationships**. 
+        You are currently viewing **{drug_display_name}** (⭐ Gold) alongside its **top predicted disease candidates** (🎯 Red).
         
         **Key Insights:**
-        - **Nearby points** = similar biological relationships as learned by RotatE
-        - **Drug clusters** = correspond to therapeutic classes (e.g., all statins cluster together)
-        - **Disease clusters** = reflect pathological similarity (e.g., cardiovascular diseases group)
-        - **Drug-Disease proximity** = potential repurposing candidates
+        - **Target Drug Proximity:** Notice how close **{drug_display_name}** lies to its top predicted diseases. The RotatE model physically moves drug vectors close to disease vectors during training to indicate biological efficacy.
+        - **Drug Clusters (Teal):** Background drugs group with others sharing similar pharmacological properties.
+        - **Disease Clusters (Purple):** Background diseases group with pathologically similar conditions.
         
-        **This proves the model learned meaningful semantic structure**, not just memorization!
+        **This proves the model learned meaningful semantic structure**, not just memorization! It physically understands the topology of pharmacology.
         """)
         
         # Add cluster statistics

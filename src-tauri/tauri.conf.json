@@ -1,6 +1,6 @@
 {
     "build": {
-        "beforeDevCommand": "",
+        "beforeDevCommand": "npm start",
         "beforeBuildCommand": "",
         "devPath": "http://localhost:8501",
         "distDir": "../dist",
@@ -29,13 +29,6 @@
                 "binaries/python/python.exe",
                 "binaries/streamlit-server.bat"
             ],
-            "icon": [
-                "icons/32x32.png",
-                "icons/128x128.png",
-                "icons/128x128@2x.png",
-                "icons/icon.icns",
-                "icons/icon.ico"
-            ],
             "identifier": "com.drugrepur.ai",
             "longDescription": "DrugRepur AI is an AI-powered platform that uses Knowledge Graph Embeddings to discover new therapeutic applications for existing drugs, accelerating drug discovery and reducing development costs.",
             "macOS": {
@@ -46,9 +39,9 @@
                 "signingIdentity": null
             },
             "resources": [
-                "app/**/*",
-                "model/**/*",
-                "data/**/*"
+                "../app/**/*",
+                "../model/**/*",
+                "../data/**/*"
             ],
             "shortDescription": "AI-Powered Drug Repurposing",
             "targets": "all",

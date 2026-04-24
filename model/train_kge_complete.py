@@ -147,7 +147,6 @@ def main():
         import traceback
         traceback.print_exc()
         raise
-        raise
     
     # ========== STEP 6: Print Final Metrics ==========
     print(" FINAL EVALUATION METRICS")

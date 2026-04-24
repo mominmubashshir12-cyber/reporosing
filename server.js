@@ -10,8 +10,11 @@ const STREAMLIT_PORT = 8501;
 
 console.log('Starting Node.js Proxy Server...');
 
-// Try to use python3 first, fallback to python
-const pythonCmd = process.env.PYTHON_CMD || 'python3';
+const fs = require('fs');
+let pythonCmd = 'python';
+if (fs.existsSync(path.join(__dirname, 'venv', 'Scripts', 'python.exe'))) {
+    pythonCmd = path.join(__dirname, 'venv', 'Scripts', 'python.exe');
+}
 
 const streamlitArgs = [
     '-m', 'streamlit', 
