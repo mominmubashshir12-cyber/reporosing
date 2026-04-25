@@ -109,7 +109,7 @@ class CustomMLPipeline:
             if model_type == "Random Forest":
                 n_estimators = params.get('n_estimators', RF_N_ESTIMATORS) if params else RF_N_ESTIMATORS
                 max_depth = params.get('max_depth', None) if params else None
-                clf = RandomForestClassifier(n_estimators=n_estimators, max_depth=max_depth, random_state=RANDOM_SEED)
+                clf = RandomForestClassifier(n_estimators=n_estimators, max_depth=max_depth, random_state=RANDOM_SEED, n_jobs=-1)
             elif model_type == "Gradient Boosting":
                  clf = GradientBoostingClassifier(random_state=RANDOM_SEED)
             elif model_type == "Logistic Regression":

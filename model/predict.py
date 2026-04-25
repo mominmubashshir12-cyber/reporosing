@@ -26,6 +26,8 @@ import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from config import MODEL_DIR, DATA_DIR, TRAINED_MODEL_DIR, COL_DRUG_NAME, COL_DISEASE_NAME, logger
+import joblib
+from functools import lru_cache
 
 warnings.filterwarnings("ignore")
 
@@ -104,6 +106,7 @@ def load_model() -> Tuple[object, Dict[str, int], Dict[str, int]]:
     return _MODEL, _ENTITY_TO_ID, _RELATION_TO_ID
 
 
+@lru_cache(maxsize=1)
 def _load_repodb() -> pd.DataFrame:
     """Load RepoDB data for validation. Results are cached."""
     global _REPODB_DATA, _ALL_DISEASES
@@ -117,7 +120,7 @@ def _load_repodb() -> pd.DataFrame:
     if not repodb_path.exists():
         raise FileNotFoundError(f"RepoDB data not found: {repodb_path}")
     
-    _REPODB_DATA = pd.read_csv(repodb_path)
+    _REPODB_DATA = pd.read_csv(repodb_path, dtype={COL_DRUG_NAME: 'category', COL_DISEASE_NAME: 'category', 'label': 'int8'})
     _ALL_DISEASES = set(_REPODB_DATA[COL_DISEASE_NAME].str.strip().tolist())
     
     return _REPODB_DATA
@@ -562,7 +565,7 @@ def _load_knowledge_graph():
     if not triples_path.exists():
         return None
     
-    triples_df = pd.read_csv(triples_path, sep='\t', header=None, names=['head', 'relation', 'tail'])
+    triples_df = pd.concat((chunk for chunk in pd.read_csv(triples_path, sep='\t', header=None, names=['head', 'relation', 'tail'], dtype={'head': 'category', 'relation': 'category', 'tail': 'category'}, chunksize=10000)), ignore_index=True)
     return triples_df
 
 

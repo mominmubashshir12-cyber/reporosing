@@ -34,7 +34,7 @@ class DrugSimilarityModel:
             return False
 
         # Load CSV
-        self.df = pd.read_csv(self.data_path)
+        self.df = pd.concat((chunk for chunk in pd.read_csv(self.data_path, dtype={COL_DRUG_NAME: 'category', COL_SMILES: 'string'}, chunksize=10000)), ignore_index=True)
         # Filter out invalid SMILES
         self.df = self.df.dropna(subset=[COL_SMILES])
         

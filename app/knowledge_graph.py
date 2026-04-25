@@ -104,9 +104,9 @@ def create_biomedical_knowledge_graph(
     )
     
     # Add disease nodes (teal, size based on score)
-    for idx, row in candidates_df.iterrows():
+    for row in candidates_df.itertuples(index=False):
         disease_name = row['disease']
-        score = row['score']
+        score = row.score
         
         # Size proportional to prediction score (15-45px range)
         node_size = 15 + (score * 30)
@@ -174,7 +174,7 @@ def create_biomedical_knowledge_graph(
         for gene_node_id in gene_positions:
             gene_name = gene_node_id.replace("gene_", "")
             
-            for idx, row in top_diseases.iterrows():
+            for row in top_diseases.itertuples(index=False):
                 disease_node_id = f"disease_{row['disease']}"
                 
                 # Add edge: Gene → Disease
